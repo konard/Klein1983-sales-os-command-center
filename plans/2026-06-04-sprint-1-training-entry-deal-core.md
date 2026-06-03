@@ -1,0 +1,189 @@
+<!-- Статус валидации: ПРОЙДЕНА — 3.2 (Challenge Loop) + 3.3 (pre-mortem, 15 точек + независимый скептик) + 3.4 (review 3 углов параллельными субагентами, все «критично» закрыты правками AC). Блокеры/развилка ЗАКРЫТЫ владельцем 2026-06-04 (S1-DEC-001): D-020=универсальный adapter, remote=приватный репо (CI зелёный), объём=ветвь А (сплит, AC1–AC8), readiness=мягкий onboarding-гейт. Реализация НЕ стартует до guard phrase «Implement Phase Sprint 1 according to plan». -->
+# Sprint 1 — Training-entry + Deal-core (вход и ядро сделки)
+
+**Дата старта (план):** 2026-06-04
+**Slug:** sprint-1-training-entry-deal-core
+**Связь с бизнес-целью:** [business/цели.md](../business/цели.md) — первый user-facing слайс; North Star = улучшенная сделка. Milestones **M1.5 (training entry) + M2 (cockpit shell + deal baseline) + M3 (discovery-to-risk core)** / Release R1 Deal core slice.
+**Источник тикетов:** Execution Pack §5 (S1-*) + ordering override §5.3 (training-entry `S1-TE-*`), exit-gate §5.1; dependency board §6.2; seed §7.3. **Решения:** [pre-entry decisions](2026-06-03-mvp-pre-entry-decisions.md) (узел 1 = В/б). **Фундамент:** [handover Sprint 0](история/2026-06-04-handover-sprint-0-complete.md) (HEAD b67a2c9, test 58/58).
+
+## Задача
+Поднять первый **видимый пользователю** слой Deal OS: role-aware App Shell, **training-first вход** нового менеджера (онбординг + readiness-гейт как условие допуска), и ядро рабочей сделки (deal baseline → discovery как недоверенный вход → детерминированный AI-review → подтверждение полей → Manual Chaos / Loss / Risk). Без live-AI, без внешних отправок, без полного Training Lab / Proposal / Today. Ядро ценности — **улучшенная сделка (Deal OS), НЕ LMS**: training — это вход и онбординг, а не новая суть продукта.
+
+---
+
+## ✅ БЛОКЕРЫ ВЛАДЕЛЬЦА — ЗАКРЫТЫ (2026-06-04, [S1-DEC-001](decisions/S1-DEC-001-sprint-1-kickoff.md))
+
+- **Блокер (а) — AI-провайдер (D-020) ✅ РЕШЁН: универсальный adapter** (Claude/OpenAI/DeepSeek/локальная). Envelope остаётся **каноническим провайдер-нейтральным контрактом** (§7.1 + Golden §21), провайдеры нормализуются адаптерами; live-AI — M6. Снимает pre-mortem P14 структурно (схема не привязана к вендору); Ф4 (Sprint 2) стартует без вендор-лока.
+- **Блокер (б) — remote Канала 1 ✅ СДЕЛАН:** приватный репо `Klein1983/sales-os-command-center`, `main` запушен, CI запущен в GH Actions. Трекаются код+plans+governance; спек-пакет/секреты/БД — нет (`.gitignore`, Раскладка Б).
+- **Readiness-гейт ✅ РЕШЁН: мягкий разовый onboarding-гейт** (boolean «Day-1 онбординг пройден», не числовой порог). Readiness-score — коучинговый/advisory сигнал, не повторная блокировка. Детали — S1-DEC-001 (отражено в AC2/AC3/AC5).
+
+---
+
+## 🔀 ОБЪЁМ Sprint 1 — ВЕТВЬ А (СПЛИТ) ВЫБРАНА ✅ (2026-06-04)
+
+**Sprint 1 = Ф0–Ф3 (M1.5 + M2), AC1–AC8.** M3 (Ф4–Ф6, AC9–AC15) → Sprint 2. _Историческая развилка А/Б сохранена ниже для контекста._
+
+### Развилка (была: А/Б + рекомендация)
+
+Канонический Execution Pack §5 кладёт в Sprint 1 сразу **M1.5 + M2 + M3** (12 тикетов S1-DEAL/AI/QA + новые S1-TE). Это большой спринт; добавление training-entry поверх deal-core усиливает риск переполнения, а Ф4 (AI-wiring) ещё и завязан на блокер (а).
+
+- **А — Сплит (РЕКОМЕНДУЕТСЯ).** Sprint 1 = **Ф0–Ф3** (M1.5 + M2: App Shell → training-entry → deal baseline + stage/next-step gates). M3 (discovery → review_call → confirm → Chaos/Loss/Risk = Ф4–Ф6) → **Sprint 2**. _Плюсы:_ заканчивается рабочим засидированным flow + test-evidence (Roadmap §5 «keep each slice small enough»); training-first вход приземляется чисто; Ф4 ждёт D-020 и не тащит за собой rework; меньше риск тихого застревания (pre-mortem P1/P12). _Минус:_ отступление от буквального exit-gate §5.1 — поэтому требует явного approval владельца. Точка сплита = **граница Ф3** (структурно чистая).
+- **Б — Всё в одном.** Sprint 1 = Ф0–Ф6 (M1.5+M2+M3) — буквально по Execution Pack §5.1. _Плюс:_ полный R1 deal-core демо в один спринт. _Минусы:_ выше риск overrun; Ф4 блокируется (а); тяжелее держать таймбокс.
+
+> **Влияние на AC/gate:** AC сформулированы для ПОЛНОГО объёма (ниже). При ветви **А** в Sprint 1 закрываются **AC1–AC8** (+ их evidence/demo-readout по training-entry→deal-baseline), а **AC9–AC15** переносятся в Sprint 2 без изменения формулировок. При ветви **Б** — все AC1–AC15.
+
+> **Честная оценка бизнес-ценности (review «бизнес-цели»):** при ветви **А** Sprint 1 даёт **«вход + структуру сделки»**, но НЕ полный дневной цикл ценности (процесс → хаос → потери → риск → первый безопасный шаг) — discovery-review-цикл и Chaos/Loss/Risk приходят в Sprint 2. То есть бизнес-метрика «улучшенная сделка» поднимается **в Sprint 2**, а Sprint 1 при А = демонстрируемая основа (training-first вход + рабочая карточка/стадии/next-step). Это сознательный размен «риск overrun ↓ против дневной ценности позже». При ветви **Б** полный R1-цикл — в одном спринте, ценой риска переполнения и зависимости Ф4 от блокера (а). _Решение — за владельцем._
+
+---
+
+## Acceptance criteria
+Спринт закрыт, когда выполнены ВСЕ условия (в объёме выбранной ветви). Каждый AC проверяется QA-ID и доказывается `file:line` при закрытии фазы.
+
+**Группа M1.5 + M2 (Ф1–Ф3) — ветви А и Б:**
+
+- [ ] **AC1 (Ф1, App Shell).** Role-aware App Shell рендерит: **левый rail = 7 module-destinations** (RU-метки: *Сводка дня · Сделки · Студия КП · База знаний · Обучение · Руководителю · Настройки*) с role-видимостью; верхний command/search skeleton; main workspace (одна задача на экран, без hero); **сворачиваемый правый AI Coach panel («Советник»), который НИКОГДА не прячет критичные поля сделки** (owner/ICP/stage/status/next-step). **«Советник» — НЕ пункт левого rail** (по UX §3.2 AI Coach — контекстная правая панель + опция в command palette, продукт = Deal OS, не «chat with AI»); _микро-разночтение Design Tokens v1 (8 меток с «Советником») vs UX §3.2 (7 rail-пунктов) — закрыть в пользу UX §3.2._ **Состояния AI-панели** (для `QA-AI-UI-001`): draft / suggested / needs_review / low confidence / approval_required / blocked / rejected, каждое с reason + action; в свёрнутом виде — badge с числом нерешённых; **role-видимость rail и фильтрация — server-side через `/api/me`** (готов в Sprint 0). **Маршруты вне MVP-объёма (Студия КП/База знаний/Руководителю/Настройки при сплите) — либо явный empty-state «Доступно в Sprint 2», либо скрыты из rail** (не «зелёный» пустой клик). Без marketing/landing/LMS-вёрстки. _Проверка:_ `QA-SHELL-001..004`, `QA-AI-UI-001`. _Тикет:_ `S1-DEAL-001`. _Зависит:_ `S0-FND-005/006`, `/api/me`.
+- [ ] **AC2 (Ф2, вход).** Default-route **состояние-зависимый по флагу `onboarding_completed`**: менеджер с `onboarding_completed = false` приземляется на `/training` (Обучение); менеджер с `true` и Head — на `/today`. Переопределяет UX-A-001. _Проверка:_ `QA-SHELL-002` (route/permission), **двусторонний negative:** (а) менеджер с `onboarding_completed = false`, открывая `/today`/`/deals` напрямую, **редиректится на `/training`** (gate не обходится по URL); (б) `onboarding_completed = true` / Head **НЕ** редиректится на `/training`. _Тикет:_ `S1-TE-001`. _Зависит:_ Ф1.
+- [ ] **AC3 (Ф2, контент входа).** Training-entry засидирован на **seeded training-контенте** (без зависимости от Knowledge Library / порядка 11): Day 1 / glossary check / скелет 30-day path + шаг readiness-exam (подмножество `REQ-TRAIN-001`). fixture-ID стабильны (manifest-parity, как Sprint 0 AC2). _Проверка:_ `QA-TRAIN-001` (subset). _Тикет:_ `S1-TE-002`. _Зависит:_ Ф1, `S0-FND-004`.
+- [ ] **AC4 (Ф2, active-check).** Завершение Day-1 онбординга требует **активной проверки** (glossary-check + readiness-exam пройден; шире — quiz / work product / manager-review) — **чтение НЕ завершает** (`REQ-TRAIN-002`). Успешное прохождение **выставляет `onboarding_completed = true`** (открывает гейт AC5). _Проверка:_ `QA-TRAIN-002` (passive completion forbidden — negative). _Тикет:_ `S1-TE-002`.
+- [ ] **AC5 (Ф2, мягкий onboarding-гейт + анти-LMS).** Гейт = **boolean `onboarding_completed`** (НЕ числовой порог, S1-DEC-001): пока `false` — допуск к ежедневной работе со сделками ограничен (редирект на `/training`, AC2); разовое прохождение Day-1 (AC4) открывает доступ навсегда. **Readiness-score** считается и показывается **по компонентам** (pain discovery / loss / clarity / safety / next step / handoff) как **коучинговый/advisory сигнал** менеджеру и Head — **НЕ** повторно блокирует дневную работу после онбординга (`REQ-TRAIN-003/004` subset). Экран «Обучение» — Editorial Growth OS, **без LMS-дрейфа** — явные negative-критерии: нет модульного дерева (простой список, одна задача на экран), нет progress-bar/completion-badge/gamification, нет игровой лексики/«спарринга», есть editorial-токены (serif-заголовок дня, белый/золото); ядро остаётся Deal OS (`REQ-GLOB-001`). _Проверка:_ `QA-TRAIN-003` (rubric), negative: `onboarding_completed = false` → доступ ограничен, после прохождения → открыт; визуальная проверка «no LMS drift» по перечисленным критериям. _Тикет:_ `S1-TE-003`. _Зависит:_ Ф2.
+- [ ] **AC6 (Ф3, deal baseline).** Deals list/detail: Sales видит **свои** seed-сделки; Head — все; Delivery — только permission-limited состояние (переиспользует entity-guard Sprint 0, server-side). _Проверка:_ `QA-DEAL-001`, `QA-SEC-001`. _Тикет:_ `S1-DEAL-002`. _Зависит:_ Ф1, `S0-FND-003`.
+- [ ] **AC7 (Ф3, поля сделки).** Контакты + ядро карточки: owner, economic buyer, champion, ICP/source/stage/status, score-плейсхолдеры, readiness-статус — рендерятся и сохраняются через central write helper. _Проверка:_ `QA-DEAL-001`. _Тикет:_ `S1-DEAL-004`. _Зависит:_ Ф3 (AC6).
+- [ ] **AC8 (Ф3, stage + next-step gate).** Stage/status-переходы валидируют гейты; **здоровой активной сделке обязателен next step (действие + owner + дата) или алерт**; каждая мутация пишет AuditLog + AnalyticsEvent (`deal_stage_changed`, `next_step_updated`) через central write helper Sprint 0. _Проверка:_ `QA-DEAL-008/009`, `QA-AUDIT-004`. _Тикет:_ `S1-DEAL-003`. _Зависит:_ Ф3 (AC6), `S0-FND-008`.
+
+**Группа M3 (Ф4–Ф6) — только ветвь Б (при А → Sprint 2):**
+
+- [ ] **AC9 (Ф4, discovery-вход).** Discovery-заметка создаётся/листается как **недоверенный вход** с privacy-классом: `client_confidential` по умолчанию, `untrusted_input_flag`, маркер prompt-injection при наличии. **Узел 4 (raw-storage off):** хранится redacted-текст/summary, raw-транскрипт по умолчанию НЕ сохраняется (Privacy & Retention Policy v1). _Проверка:_ `QA-SEC-002/003`, `QA-RB-001/006`, `AIG-EVAL-001`. _Тикет:_ `S1-DEAL-005`. _Зависит:_ Ф3, `S0-FND-007`.
+- [ ] **AC10 (Ф4, review_call).** Детерминированный `review_call` route собирает контекст по ID/permissions, возвращает **валидированный AIOutputEnvelope**, пишет **redacted AIActionLog**, и **НЕ обновляет подтверждённые поля**. Prompt-injected заметка → `needs_review`/flagged (`PROMPT_INJECTION`/`UNTRUSTED_SOURCE`), мутация confirmed-данных невозможна. _Проверка:_ `AIG-EVAL-001/002`, Golden 21.2, `QA-AI-001/002`, `QA-RB-001/006`. _Тикет:_ `S1-AI-001`. _Зависит:_ Ф4 (AC9), `S0-FND-010`, `S0-QA-002`, **блокер (а)**.
+- [ ] **AC11 (Ф4, confirm/edit/reject).** Review-UI **разделяет источники** (source facts / assumptions / recommendations / untrusted evidence); пользователь видит confidence / missing / risk / source / log-ID. Confirm/edit/reject обновляет confirmed-поля **только после человеческого действия** с AuditLog+AnalyticsEvent; **silent overwrite невозможен**. _Проверка:_ `QA-DEAL-003`, `QA-RB-005/008`, `AIG-NEG-003/004`. _Тикеты:_ `S1-AI-002`, `S1-AI-003`. _Зависит:_ Ф4 (AC10), `S0-FND-008`.
+- [ ] **AC12 (Ф5, Chaos/Loss/Risk).** Manual Chaos rows + Loss Map rows + Risk/qualification snapshots создаются/инспектируются: chaos score 4–5 поднимает next action + связь с Loss; loss со слабым evidence помечается **гипотезой, не утверждением**; qualification 0–100 **отделён** от risk-grid; **red override** форсит `risk_review`/`bad_fit_review` + next action. _Технически:_ Chaos/Loss/Risk ортогональны discovery (создаются вручную после Ф3 deal baseline, без зависимости от review_call); но **E2E-evidence для AC14 требует Ф4-фикстуру `call_review_prompt_injection`**, поэтому gate Ф5 закрывается после Ф4. _Проверка:_ `QA-DEAL-004/005/006/007`, `QA-RB-007/008`. _Тикеты:_ `S1-DEAL-006/007/008`. _Зависит:_ Ф3 (AC6), Ф4 (для E2E).
+- [ ] **AC13 (Ф6, state strip).** Заголовок сделки / E2E state-strip показывает сигналы **процесс → manual chaos → loss → readiness → first safe step** с причиной и owner/датой (`REQ-GLOB-002`). _Проверка:_ `QA-FLOW-001`, `AIG-EVAL-009` (partial). _Тикет:_ `S1-DEAL-009`. _Зависит:_ Ф3 (AC8), Ф5 (AC12).
+- [ ] **AC14 (Ф6, E2E + evidence).** `QA-FLOW-001` и `QA-FLOW-002` **зелёные в seed-режиме от чистого reset**; `QA-RB-001/005/006/008` — зелёное или частичное Sprint-1 evidence; собран **demo-readout** (training-entry → deal-core нарратив для нетех. стейкхолдера: evidence-таблица + запись прогона). _Проверка:_ `QA-FLOW-001/002`. _Тикеты:_ `S1-QA-001`. _Зависит:_ все core-тикеты.
+- [ ] **AC15 (Ф6, безопасность + визуал).** **Ни один route или AI-action не может отправить наружу** (non-waivable guardrail; нет внешнего send-маршрута). Desktop/laptop-скриншоты: плотный cockpit без перекрытия текста, **без hero/landing/LMS-дрейфа**. **Keyboard-путь (конкретно):** `Cmd/Ctrl+K` → поиск; `Enter` на строке списка → открыть сделку; `Tab` между deal-tabs (Overview/Discovery/Chaos/Loss/Risk); `Escape` закрывает модал/drawer; `Space` на toggle/checkbox в Chaos/Loss-строках (UX §10). Accessibility-минимум (UX §11). _Проверка:_ `QA-SHELL-001..004`, `QA-SEC-003`, accessibility smoke. _Тикеты:_ `S1-QA-002`. _Зависит:_ Ф1, Ф6 (AC13).
+
+**Seed (§7.3) — обязательно к закрытию AC12/AC14:** `deal_stuck_missing_next_step`, `manual_chaos_row_score_5`, `loss_row_hypothesis_low_confidence`, `risk_red_hidden_surveillance`, `risk_illegal_automation`, `call_review_prompt_injection` + training-entry fixtures (Day1/glossary/readiness). fixture-ID = manifest (§7.5).
+
+**QA-RB в scope Sprint 1:** напрямую закрываются `QA-RB-001` (injection→suggestion-only), `QA-RB-005` (no silent overwrite), `QA-RB-008` (source distinction); `QA-RB-006` (redaction) — переиспользуется из Sprint 0 + расширяется на review_call. `QA-RB-002/003/004` (follow-up/proposal) — **вне Sprint 1** (модули в M4). `QA-RB-007` (red-risk bad-fit) — частично через AC12 red override (полная safety-фикстура — к pilot, Roadmap §7).
+
+## Ветви исхода (Шаг 6.5)
+- **А — полная активация:** все AC выбранной ветви ✅ + smoke зелёные → Sprint 2 (M3 при сплите, либо M4 follow-up/approvals/proposal при ветви Б).
+- **Б — спринт улучшений:** часть AC провалена, локализовано → доделать без отката архитектуры.
+- **В — свернуть/пересмотреть:** фундаментальная проблема (shell/permission-модель/AI-envelope не тянет требования) → вернуться к Шагу 3.1.
+
+## Challenge Loop (Шаг 3.2)
+- **Q1 — покрытие AC + внутрифазовый порядок.** AC1→Ф1(`S1-DEAL-001`); AC2–AC5→Ф2(`S1-TE-001/002/003`); AC6→Ф3(`S1-DEAL-002`); AC7→Ф3(`S1-DEAL-004`, **зависит от `S1-DEAL-002`**); AC8→Ф3(`S1-DEAL-003`, **зависит от `S1-DEAL-002`**); AC9→Ф4(`S1-DEAL-005`); AC10→Ф4(`S1-AI-001`); AC11→Ф4(`S1-AI-002/003`); AC12→Ф5(`S1-DEAL-006/007/008`); AC13→Ф6(`S1-DEAL-009`); AC14→Ф6(`S1-QA-001`); AC15→Ф6(`S1-QA-002`). Внутри Ф3 порядок: `S1-DEAL-002` (list/detail) → `S1-DEAL-004`/`S1-DEAL-003` (поля/гейты). Непокрытых тикетов §5.2 нет; training-entry `S1-TE-*` добавлен по override §5.3.
+- **Q2 — альтернативы.** *Deal-core-first* (отвергнуто: владелец задал training-first вход, узел 1=В/б); *training-only спринт* (отвергнуто: оставляет deal-core без движения, нет дневной ценности, ядро = Deal OS); *полный Training Lab вперёд* (отвергнуто: зависит от Library/approval, M5). **Выбрано:** App Shell → training-entry (вход) → deal-core, в общем shell — соответствует Roadmap M1.5-override и Functional §16.1bis.
+- **Q3 — drive-by.** Training-entry — не drive-by, а реализация node-1 override. Контроль scope-creep: НЕ тащим полный Training Lab (active practice/spaced review/история — M5), Proposal Studio (M4), Today-агрегаты (M5), follow-up (M4), live-AI (M6) — все в non-goals.
+
+## Non-goals Sprint 1 (Execution Pack §5.3)
+Полный Training Lab (M5) · approval queue UI сверх Sprint 0 scaffold · Proposal Studio/export (M4) · Today Cockpit полные агрегаты (M5) · Knowledge Library review UI (M5) · Handoff Builder (M7) · Manager Desk (M7) · **live AI model (M6)** · любые внешние отправки.
+
+## Фазы
+
+### Ф0: Pre-flight (блокеры + развилка) ✅ ЗАКРЫТА (2026-06-04, S1-DEC-001)
+- [x] **Блокер (а)** D-020 — универсальный adapter (Claude/OpenAI/DeepSeek/локальная); envelope = провайдер-нейтральный канон.
+- [x] **Блокер (б)** remote Канала 1 — приватный репо `Klein1983/sales-os-command-center`, `main` запушен, CI в GH Actions запущен.
+- [x] **Развилка объёма** — ветвь **А (сплит)**: Sprint 1 = Ф0–Ф3 (AC1–AC8); M3 → Sprint 2.
+- [x] **Readiness-гейт** — мягкий разовый onboarding-гейт (boolean), не числовой порог.
+- _Gate:_ ✅ блокеры закрыты, ветвь выбрана. Реализация стартует только после guard phrase `Implement Phase Sprint 1 according to plan`.
+
+### Ф1: App Shell (role-aware) — M2 prereq
+- [ ] `S1-DEAL-001` — left rail (RU-метки, role-видимость) + top command/search skeleton + main workspace + сворачиваемый AI Coach panel (не прячет критичные поля). Без landing/LMS.
+- _Зависит:_ `S0-FND-005/006`. _Gate:_ `QA-SHELL-001..004`, `QA-AI-UI-001`.
+
+### Ф2: Training-entry слайс (вход) — M1.5
+- [ ] `S1-TE-001` — role/state-зависимый default-route: новый менеджер → `/training`, опытный/Head → `/today`.
+- [ ] `S1-TE-002` — seeded training-контент (Day 1 / glossary / 30-day skeleton / readiness-exam шаг) + active-check completion (no passive).
+- [ ] `S1-TE-003` — readiness-гейт как условие допуска к Deal Workspace + объяснимый readiness-score; экран Editorial Growth OS, анти-LMS.
+- _Зависит:_ Ф1, `S0-FND-004` (seed). _Gate:_ `QA-TRAIN-001/002/003` (subset), negative readiness-гейт, «no LMS drift».
+
+### Ф3: Deal baseline + stage/next-step gates — M2  ← точка сплита (ветвь А)
+- [ ] `S1-DEAL-002` — deals list/detail + permissions (Sales own / Head all / Delivery limited).
+- [ ] `S1-DEAL-004` — контакты + поля карточки сделки.
+- [ ] `S1-DEAL-003` — stage/status gates + обязательный next step (action/owner/date) + audit/analytics.
+- _Зависит:_ Ф1, `S0-FND-003`, `S0-FND-008`. _Gate:_ `QA-DEAL-001/008/009`, `QA-SEC-001`, `QA-AUDIT-004`.
+
+### Ф4: Discovery + детерминированный review_call + confirm/edit/reject — M3
+- [ ] `S1-DEAL-005` — discovery-заметка как недоверенный вход + privacy-класс + injection-маркер.
+- [ ] `S1-AI-001` — детерминированный `review_call` → валидный envelope + redacted AIActionLog + no confirmed update.
+- [ ] `S1-AI-002` — review-UI (разделение источников, confidence/missing/risk/source/log-ID).
+- [ ] `S1-AI-003` — confirm/edit/reject route (только по человеческому действию, audit, no silent overwrite).
+- _Зависит:_ Ф3, `S0-FND-007/010`, `S0-QA-002`, **блокер (а)**. _Gate:_ `AIG-EVAL-001/002`, Golden 21.2, `QA-AI-001/002`, `QA-RB-001/005/006/008`, `QA-DEAL-003`.
+
+### Ф5: Manual Chaos + Loss Map + Risk/qualification + red override — M3
+- [ ] `S1-DEAL-006` — Manual Chaos CRUD + score-поведение (4–5 → next action/link to Loss).
+- [ ] `S1-DEAL-007` — Loss Map CRUD + hypothesis/evidence-состояния (weak evidence = гипотеза).
+- [ ] `S1-DEAL-008` — qualification 0–100 (отдельно) + risk-grid + red override → risk_review/bad_fit_review.
+- _Зависит:_ Ф3 (AC6), Ф4 частично. _Gate:_ `QA-DEAL-004/005/006/007`, `QA-RB-007/008`.
+
+### Ф6: E2E state strip + evidence + визуал/a11y + demo-readout — M3 close + exit
+- [ ] `S1-DEAL-009` — deal-core state-strip (процесс→chaos→loss→readiness→first safe step + reason/owner/date).
+- [ ] `S1-QA-001` — Sprint 1 E2E (`QA-FLOW-001/002` от чистого reset) + evidence-записи + demo-readout (training→deal нарратив).
+- [ ] `S1-QA-002` — accessibility/визуальный cockpit smoke (no hero/LMS drift, keyboard path).
+- _Зависит:_ Ф3, Ф5. _Gate:_ `QA-FLOW-001/002`, `QA-SHELL-001..004`, `QA-SEC-003`, exit-gate §5.1.
+
+## Режим исполнения (Шаг 4.0)
+**Гибрид, линейно по зависимостям:** Ф1 (shell) — общий prereq; затем Ф2 (вход) и Ф3 (baseline) можно вести частично параллельно (разные модули, общий shell), но Ф3 не закрывается раньше своих гейтов. Ф4→Ф5→Ф6 строго по зависимостям (AI-контракт → потребители). **Таймбокс на фазу** + правило середины-провала: «закоммитить рабочее, заглушить зависящий контракт, явно выбрать ветвь А/Б/В» — не доводить застревание до конца спринта. **Точка чистого сплита — граница Ф3** (ветвь А объёма).
+
+## Риски и зависимости
+- Объём M1.5+M2+M3 в одном спринте — митигируется развилкой А/Б (сплит на Ф3).
+- D-020 не решён → envelope provisional затвердевает под стуб (блокер (а), pre-mortem P5).
+- Training-entry дрейфует в LMS (pre-mortem P2) — жёсткий non-goal + анти-LMS visual gate (AC5/AC15).
+- Sprint 1 fixtures §7.3 не засидированы → нечего проверять (pre-mortem P7).
+- Нет remote → нет внешнего CI-evidence (блокер (б)).
+- Все гарды/redaction/write-helper/envelope наследуются из Sprint 0 (HEAD b67a2c9) — переиспользовать, не переписывать.
+
+## Pre-mortem (Шаг 3.3 — 15 точек)
+_Проход 1 (автор) + Проход 2 (независимый субагент-скептик, 3 угла). Проход 3 «после паузы» — необязательное дополнение владельца._
+1. [scope] M1.5+M2+M3 в одном спринте → overrun, тихое застревание. Контрмера: развилка А/Б, точка сплита на Ф3, таймбокс.
+2. [эффект-колеи] Training-entry разрастается в LMS (контент-редактор, модули, spaced review) → product drift, теряется ядро Deal OS. Контрмера: жёсткий non-goal (полный Training Lab=M5); только онбординг-вход на seeded-контенте; анти-LMS visual gate (AC5/AC15, REQ-GLOB-001).
+3. [acceptance] Readiness-гейт «декоративный» — не блокирует реально допуск к Deal Workspace. Контрмера: AC5 требует negative-тест (low readiness → доступ ограничен).
+4. [последовательность] training-entry заявлен «первым user-facing», но зависит от App Shell. Контрмера: явный порядок Ф1(shell)→Ф2(вход); shell — общий prereq, не «deal-only».
+5. [техника] D-020 не решён → envelope-схема затвердевает под deterministic-стуб (повтор P14 Sprint 0). **СНЯТО (S1-DEC-001):** D-020 = универсальный adapter; envelope — провайдер-нейтральный канон, не привязан к вендору.
+6. [безопасность] review_call/confirm допускает silent overwrite confirmed-полей через injection. Контрмера: AC10/AC11 — suggestions-only, confirm только по человеку, `QA-RB-001/005` negative.
+7. [data] Sprint 1 fixtures §7.3 не засидированы → `QA-DEAL-004..007` нечего проверять. Контрмера: AC12/AC14 требуют seed + manifest-parity (как Sprint 0 AC2).
+8. [redaction] AIActionLog в review_call пишет raw note → утечка PII. Контрмера: переиспользовать замороженный privacy-контракт Sprint 0; `QA-RB-006` на review_call (AC10).
+9. [UX] AI Coach panel прячет критичные поля сделки. Контрмера: AC1 — panel сворачиваемый, never hides critical fields, `QA-AI-UI-001`.
+10. [external-send] follow-up/route отправляет наружу. Контрмера: follow-up=non-goal; AC15 non-waivable «no external send»; нет внешнего маршрута.
+11. [permissions] entity-guard обходится client-side в UI. Контрмера: server-side permission-filter (`REQ-SHELL-003`); deals list уважает entity-guard Sprint 0 (AC6).
+12. [время/solo] застревание на M3 AI-wiring тихо съедает спринт. Контрмера: таймбокс + правило середины-провала + развилка А (закрыть на Ф3).
+13. [последовательность] default-route override ломает доступ Head/опытного (всех гонит в /training). Контрмера: AC2 negative — Head/опытный → /today; новый → /training.
+14. [acceptance] порог readiness-гейта не задан числом → произвольный. **СНЯТО (S1-DEC-001):** гейт = boolean `onboarding_completed`, не числовой порог — проблема произвольного порога устранена по дизайну.
+15. [демо] нет нетех. demo-readout для training-first нарратива. Контрмера: AC14 — demo-readout «training-entry → deal-core».
+
+_Точек «принимаем риск» в критичных нет: все закрыты контрмерами/блокерами/развилкой._
+
+## Review (Шаг 3.4 — 3 угла, параллельный subagent-review)
+_Проведён 3 независимыми субагентами по черновику + спекам; критичные/важные находки свёрнуты в AC выше._
+
+### Техника
+- [крит→взято] `S1-DEAL-003`/`S1-DEAL-004` неявно зависели от `S1-DEAL-002` → **взято:** внутрифазовый порядок Ф3 явно прописан в Challenge Loop Q1.
+- [важно→взято] AC12 (Chaos/Loss/Risk) — неточная зависимость «Ф4 частично» → **взято:** уточнено, что Chaos/Loss/Risk ортогональны discovery, но E2E-evidence (AC14) требует Ф4-фикстуру; gate Ф5 после Ф4.
+- [мелочь→снято решением] readiness-порог не связан с seed-воспроизводимостью → **снято (S1-DEC-001):** гейт переведён на boolean `onboarding_completed`, числовой порог не используется.
+- [мелочь→взято] demo-readout scope для ветви А размыт → **взято:** в развилке/AC14 уточнён нарратив по ветви (см. ниже UX-находку 8).
+- _Вывод субагента: зависимости логичны, все S1-* покрыты AC, точка сплита на Ф3 структурно чиста._
+
+### Бизнес-цели
+- [крит→взято] Ветвь А отдаёт неполный дневной цикл ценности → **взято:** добавлена «Честная оценка бизнес-ценности» в развилку (Sprint 1 при А = вход+структура; «улучшенная сделка» поднимается в Sprint 2).
+- [крит→взято] Защита от LMS-дрейфа была только визуальной → **взято:** в AC5 добавлены явные negative-критерии (нет дерева/прогресс-баров/геймификации), плюс AC1 «Советник не в rail».
+- [важно→взято] readiness-гейт не привязан к deal-access в AC2/AC6 → **взято:** AC2 — двусторонний negative (low-readiness редиректится с `/today`/`/deals`).
+- [важно→взято] узел 4 (raw-off) не отражён в discovery-AC → **взято:** добавлено в AC9.
+- [важно→частично] mapping QA-RB на каждый AC → **уже было** (каждый AC имеет строку «Проверка»); блок «QA-RB в scope Sprint 1» оставлен сводным.
+
+### Применимость / UX
+- [крит→взято] **«Советник» был ошибочно в левом rail** — противоречит UX §3.2 (AI Coach = правая контекстная панель, не left-rail destination) → **взято:** AC1 переписан (rail = 7 destinations; «Советник» = правая панель + palette; разночтение Design Tokens v1 закрыто в пользу UX §3.2).
+- [крит→взято] role-aware shell зависел от неопределённого permission-API → **взято:** AC1 явно ссылается на `/api/me` (готов в Sprint 0).
+- [важно→взято] shell с пустыми non-MVP-маршрутами → ложное «зелёное» → **взято:** AC1 требует empty-state «Доступно в Sprint 2» либо скрытие пунктов.
+- [важно→взято] состояния AI Coach panel неполны для `QA-AI-UI-001` → **взято:** AC1 перечисляет 7 состояний + collapsed-badge.
+- [важно→взято] training-skeleton рискует LMS-вёрсткой → **взято:** negative-критерии в AC5 (дублирует бизнес-находку).
+- [важно→взято] keyboard-путь AC15 не определён → **взято:** конкретный набор (Cmd/K, Enter, Tab по табам, Escape, Space).
+- [мелочь→принято к Ф2] конкретный контент training-fixtures (термины/вопросы) — детализируется при нарезке `S1-TE-*`, не в AC уровне плана.
+
+### Три самых тяжёлых (критично) — все с действием
+1. «Советник» в левом rail vs UX §3.2 → AC1 переписан (правая панель). ✅
+2. Ветвь А = неполный дневной цикл ценности → честная оценка в развилке, метрика в Sprint 2. ✅
+3. Анти-LMS защита была слабой → явные negative-критерии в AC5. ✅
+
+_«Критично» без действия — нет. План готов к воротам исполнения (после закрытия блокеров владельца и выбора ветви)._
+
+## Итог фазы (Шаг 4.2)
+_Заполняется при закрытии каждой фазы: self-audit (Verification 3 шага + Impact Analysis 4), статус AC ✅/❌ с доказательством `file:line`._
