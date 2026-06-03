@@ -23,7 +23,7 @@
 | Ф1 Каркас | S0-FND-001, S0-QA-001 | AC1 | ✅ 2026-06-04 (4cf1443; раскладка Б→В, app в `deal-os/`) |
 | Ф2 Данные и seed | S0-FND-002 (+infra-submigration), S0-FND-003, S0-FND-004 | AC2 | ✅ 2026-06-04 (Drizzle+SQLite; миграции 0000 инфра→0001 домен; seed идемпотентен, QA-SEED-001 6/6) |
 | Ф3 Доступ и роли | S0-FND-005, S0-FND-006 | AC3 | ✅ 2026-06-04 (auth-stub + /api/me; раздельные route/entity-guards; negative ownership; QA-SEC-001 6/6) |
-| Ф4 Безопасность и запись | S0-FND-007, S0-FND-008 | AC4, AC5 | ⬜ |
+| Ф4 Безопасность и запись | S0-FND-007, S0-FND-008 | AC4, AC5 | ✅ 2026-06-04 (redaction-контракт заморожен + RU-PII; central write helper validate→redact→tx→log; QA-RB-006 13/13, QA-AUDIT-004 6/6; test 36/36) |
 | Ф5 Approval + AI-конверт + eval | S0-FND-009, S0-FND-010, S0-QA-002 | AC6, AC7, AC10 | ⬜ |
 | Ф6 Smoke и предъявление | S0-QA-003, demo-readout | AC8 + сводный gate | ⬜ |
 
