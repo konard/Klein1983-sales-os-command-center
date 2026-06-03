@@ -52,6 +52,7 @@
 | D-020 | **AI-провайдер и ключи** | Sprint 0 на deterministic-адаптере; envelope-схема **provisional** (AC6). | владелец проекта | К старту тикета `S1-AI-001` (Sprint 1, deterministic `review_call`) — выбрать провайдера до live-AI за feature-flag. Чек-поинт: при входе в Sprint 1. |
 | D-021 | **Auth-stub для MVP** | Internal-first, basic roles; не блокирует фундамент. Стаб реализуется в `S0-FND-005` (Фаза 3): выбор роли Sales/Head/Delivery/Content Owner/Admin + `/api/me`. | владелец проекта | Реализация — Фаза 3 этого спринта; продакшн-auth — отдельное решение перед пилотом (M8). |
 | D-022 | **AIOutputEnvelope-схема — provisional** | Финальная форма выводится из ответа реального провайдера, не из удобства стуба (pre-mortem P14). | владелец проекта + AI Engineer | Пересмотр вместе с D-020 (старт `S1-AI-001`). |
+| D-023 | **Контейнеризация (Docker) — отложена** | Sprint 0/1 без деплой-таргета; `better-sqlite3` (нативный) уже валидируется CI на `ubuntu-latest` (`npm ci` пересобирает под Linux), т.е. отсрочка ничего не прячет; полный Docker = scope-creep фундамент-спринта. | владелец проекта | Полный Docker (Next `output: standalone` + Dockerfile + compose + том под `data/`) — к hardening/пилоту (**≈M7–M8**), ИЛИ раньше при появлении деплой-хоста / второго разработчика (`compose up`-онбординг). **Дешёвые провизии — в Фазе 2:** путь к SQLite через env `DB_PATH` → каталог `data/`; pin Node (`.nvmrc` + `engines` в package.json). Тогда контейнеризация позже = ~30–60 мин. |
 
 ## 5. Известные риски на момент kickoff (для трассировки)
 

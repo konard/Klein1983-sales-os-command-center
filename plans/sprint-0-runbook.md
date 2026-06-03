@@ -63,13 +63,18 @@
 **Закрывает:** **AC2** (двойной seed без дублей; `seed_runs` пишет name/version/status; fixture-ID = manifest; покрыты training/readiness fixtures + блоки «Сводки дня»/«Сделок, требующих внимания»).
 **Зависимости:** Ф0 (стек Drizzle/SQLite внедряется здесь — D-005). **Читать:** `App/Outputs/Team lab/Architecture Data Spec ...`; `App/Outputs/Team lab/Build-ready/Seed Fixture Manifest v1.json`.
 **Gate:** `QA-SEED-001`.
+**Провизии Docker-deferred (D-023):** путь к SQLite через env `DB_PATH` → каталог `data/` (в `.gitignore` уже игнорится `*.db*`); pin Node — `deal-os/.nvmrc` + `engines` в `package.json`. Делают будущую контейнеризацию дешёвой; полный Docker — к M7–M8.
+**Раскладка В:** весь код в `deal-os/`, команды из неё.
 
 > **▶ ЗАПУСК Ф2**
 > ```
 > Implement Phase Sprint 0 according to plan.
-> Сделай Step 0 verify, затем реализуй Фазу 2 по plans/2026-06-04-sprint-0-foundation.md:
+> Сделай Step 0 verify, затем реализуй Фазу 2 по plans/2026-06-04-sprint-0-foundation.md.
+> Весь код приложения — в подпапке deal-os/ (раскладка В); npm-команды из неё.
 > - Установи и настрой Drizzle ORM + better-sqlite3 (D-005): SQLite в WAL + busy_timeout,
->   ОДНО соединение; команды миграций и reset; путь к БД задокументирован в README.
+>   ОДНО соединение; команды миграций и reset; путь к БД — через env DB_PATH в каталог
+>   deal-os/data/ (провизия Docker-deferred D-023), задокументировать в README.
+> - Провизии D-023: добавь deal-os/.nvmrc (node 22) и "engines" в package.json.
 > - СНАЧАЛА инфра-подмиграция (audit_logs, analytics_events, ai_action_logs, seed_runs) —
 >   до доменных таблиц (pre-mortem P11).
 > - S0-FND-003: доменная schema v0 (users, deals, contacts, discovery_notes, call_reviews,
@@ -77,7 +82,8 @@
 >   Сверь покрытие блоков "Сводки дня" и "Сделок, требующих внимания".
 > - S0-FND-004: идемпотентный seed runner + запись в seed_runs (name/version/status);
 >   fixture-ID ДОЛЖНЫ совпадать с Seed Fixture Manifest v1.json; двойной прогон без дублей.
-> Перед кодом прочитай Architecture Data Spec и Seed Fixture Manifest v1.json.
+> Перед кодом прочитай Architecture Data Spec и Seed Fixture Manifest v1.json,
+> а также plans/decisions/S0-DEC-001 (D-005 стек, D-023 Docker-провизии).
 > Закрой AC2 (проверка QA-SEED-001). В конце: self-audit 4.2 со статусом AC и file:line,
 > обнови карту в plans/sprint-0-runbook.md, коммит, остановись на ревью.
 > ```
