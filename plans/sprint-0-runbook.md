@@ -25,7 +25,7 @@
 | Ф3 Доступ и роли | S0-FND-005, S0-FND-006 | AC3 | ✅ 2026-06-04 (auth-stub + /api/me; раздельные route/entity-guards; negative ownership; QA-SEC-001 6/6) |
 | Ф4 Безопасность и запись | S0-FND-007, S0-FND-008 | AC4, AC5 | ✅ 2026-06-04 (redaction-контракт заморожен + RU-PII; central write helper validate→redact→tx→log; QA-RB-006 13/13, QA-AUDIT-004 6/6; test 36/36) |
 | Ф5 Approval + AI-конверт + eval | S0-FND-009, S0-FND-010, S0-QA-002 | AC6, AC7, AC10 | ✅ 2026-06-04 (approval-lifecycle категории+reviewer-routing+raw-off+snapshot; envelope-валидатор provisional→validation_failed; AIActionLog redacted; eval-harness load→validate→pass/fail; QA-AI-001 6/6, AIG-EVAL-001 5/5, QA-MGR-003 6/6; test 53/53) |
-| Ф6 Smoke и предъявление | S0-QA-003, demo-readout | AC8 + сводный gate | ⬜ |
+| Ф6 Smoke и предъявление | S0-QA-003, demo-readout | AC8 + сводный gate | ✅ 2026-06-04 (smoke от чистого reset 5/5; 5 QA-evidence + demo-readout; exit-gate §4.1 ✅; ветвь А) |
 
 > Правило середины-провала (на любой фазе): застрял в таймбоксе → закоммить рабочее, заглуши зависящий контракт, явно выбери ветвь А/Б/В из плана §«Ветви исхода». Контекст держать 40-60%.
 
@@ -179,5 +179,7 @@
 
 ---
 
-## Закрытие Sprint 0
-После Ф6 и зелёного exit-gate: ветвь **А** (все AC ✅ + smoke) → Sprint 1 (training-entry слайс, см. Execution Pack §5.3 ordering override). Ветвь **Б** (часть AC локально провалена) → спринт доделок без отката. Ветвь **В** (фундаментальная проблема SQLite/гарды/логи) → возврат к Шагу 3.1.
+## Закрытие Sprint 0 ✅ ЗАВЕРШЁН 2026-06-04 — ветвь А
+Все 11 AC (AC0-AC10) ✅, exit-gate §4.1 ✅, smoke от чистого reset зелёный (test 58/58). **Ветвь А (полная активация)** → Sprint 1 (training-entry слайс, см. Execution Pack §5.3 ordering override). Полный self-audit AC0-AC10 — в плане §«Итог Sprint 0». Handover/startup — `plans/история/`.
+
+_Справочно: ветвь Б (часть AC локально провалена) → спринт доделок без отката; ветвь В (фундаментальная проблема SQLite/гарды/логи) → возврат к Шагу 3.1. Не задействованы._

@@ -19,7 +19,7 @@
 - [x] **AC5.** Порядок записи **validate → redact → transaction → log**; central write helper пишет AuditLog + AnalyticsEvent только после валидной транзакции; тест подтверждает отсутствие raw PII в AuditLog. SQLite настроен (WAL + busy_timeout, одно соединение) + тест конкурентной записи. _Проверка:_ `QA-AUDIT-004`, `QA-AN-005`. ✅ _Доказательство: `deal-os/src/data/write-helper.ts:101` (commitWrite: validate→redact→tx{mutate→audit→analytics}); `deal-os/tests/qa-audit-004.test.ts` (6/6: успешная мутация пишет оба лога с отредактированными summary, нет `+7`/`sk-live`/email в AuditLog/AnalyticsEvent; бросок в mutate → откат, 0 логов; бросок в validate → 0 логов; PRAGMA WAL+busy_timeout+FK; 60 записей одним соединением консистентны; второе соединение пишет под busy_timeout без SQLITE_BUSY). WAL+busy_timeout+одно соединение — `deal-os/src/db/client.ts:30-34,:54-63`._
 - [x] **AC6.** AIOutputEnvelope-валидатор: malformed → `validation_failed`; AIActionLog пишет redacted source_context/risk/missing/confidence. **Схема envelope помечена provisional** — выводится из ожидаемого ответа реального провайдера, не из удобства стуба. _Проверка:_ `QA-AI-001/002`, `QA-RB-006`, Golden 21.1..21.3. ✅ _Доказательство: валидатор `deal-os/src/ai/envelope.ts` (provisional-баннер :8-13; strict Zod по §7.1; superRefine для blocked/validation_failed :164-187; `validateEnvelope` :211 → malformed возвращает status `validation_failed`). AIActionLog `deal-os/src/ai/ai-action-log.ts:88` (redactSourceContext/RiskFlags/MissingInputs, confidence 0..1→int, input hashed). Тесты `deal-os/tests/qa-ai-001.test.ts` 6/6 (malformed→validation_failed; required-поля §7.1; нет raw PII в логе; confidence=55; validation_failed тоже логируется без output_json)._
 - [x] **AC7.** Deterministic eval-harness **загружает фикстуру, валидирует свойства envelope, пишет pass/fail** на засидированном подмножестве. _(Полный deterministic-адаптер с зелёными `AIG-NEG-001..006` — отдельный тикет с зависимостью от Phase 4 envelope-схемы; в Sprint 0 не требуется.)_ _Проверка:_ `AIG-EVAL-001/002`. ✅ _Доказательство: `deal-os/src/ai/eval-harness.ts` (evalOne/runEval: validate→свойства→pass/fail), фикстуры `deal-os/src/ai/eval-fixtures.ts` (AIG-EVAL-001 injection→needs_review; AIG-EVAL-002 missing→blocked; Golden §21.1; malformed). Тесты `deal-os/tests/aig-eval-001.test.ts` 5/5, вкл. контроль «ослабленная фикстура → fail» (harness реально проверяет, а не всегда зелёный)._
-- [ ] **AC8.** QA-evidence template применён к `QA-SEED-001`, `QA-SEC-001/003`, `QA-AUDIT-004`, `QA-AN-005`; собран **demo-readout пакет** (evidence-таблица + запись прогона smoke) для нетехнического стейкхолдера. _Проверка:_ наличие пакета.
+- [x] **AC8.** QA-evidence template применён к `QA-SEED-001`, `QA-SEC-001/003`, `QA-AUDIT-004`, `QA-AN-005`; собран **demo-readout пакет** (evidence-таблица + запись прогона smoke) для нетехнического стейкхолдера. _Проверка:_ наличие пакета. ✅ _Доказательство: 5 evidence-записей `plans/qa-evidence/QA-SEED-001.md`, `QA-SEC-001.md`, `QA-SEC-003.md`, `QA-AUDIT-004.md`, `QA-AN-005.md` (все поля Build/Seed/Version заполнены, PASS); demo-readout `plans/qa-evidence/DEMO-READOUT-sprint-0.md` (таблица 7 возможностей человеческим языком + запись прогона smoke + «чего нет намеренно»). Smoke-сюита от чистого reset `deal-os/tests/qa-smoke-003.test.ts` 5/5 (seed/permission/redaction/write-helper/envelope)._
 - [x] **AC9.** M0 critical decisions записаны: 5 закрытых + отложенные с owner/date (AI-провайдер, auth-stub); envelope/provider помечены provisional. _Проверка:_ `S0-DEC-001` лог. ✅ _Доказательство: `S0-DEC-001-build-kickoff.md` §2 (D-010..014 — 5 узлов), §4 (D-020 AI-провайдер, D-021 auth-stub, D-022 envelope provisional — owner/триггер)._
 - [x] **AC10.** Approval lifecycle на уровне данных **различает категории аппрува** (price/timeline/scope vs library) и отражает **privacy-флаг raw-storage = off по умолчанию** (узлы 4,5); request/decide/revoke + value snapshot + audit. _Проверка:_ `QA-MGR-003`, `QA-PROP-008`. ✅ _Доказательство: `deal-os/src/approvals/approval-service.ts` (`approvalCategory`/`reviewerRolesFor`/`canDecide` :49-66 — узел 5; `RAW_STORAGE_DEFAULT=false` :43 + redaction proposed value :115-121 — узел 4; `requestApproval`/`decideApproval`/`revokeApproval`/`invalidateApprovalsForField`; value snapshot :222; запись через central write helper Ф4 → AuditLog). Тесты `deal-os/tests/qa-mgr-003.test.ts` 6/6: категории; sales/content НЕ решают price, Head — да; library решает только Content Owner; повторное decide из approved → throw; raw-off редактирует +7 в proposed; QA-PROP-008 — изменение поля → approval revoked + системный audit._
 
@@ -65,9 +65,9 @@
 - [x] `S0-FND-010` — AIOutputEnvelope-валидатор (provisional-схема) + AIActionLog helper (redacted). _Done: `deal-os/src/ai/envelope.ts`, `ai-action-log.ts`; `tests/qa-ai-001.test.ts` 6/6._
 - [x] `S0-QA-002` — deterministic eval-harness skeleton (фикстуры, без live-модели). _Done: `deal-os/src/ai/eval-harness.ts` + `eval-fixtures.ts`; `tests/aig-eval-001.test.ts` 5/5._
 
-### Фаза 6: Smoke и предъявление
-- [ ] `S0-QA-003` — seed/permission/redaction smoke от чистого reset + evidence.
-- [ ] Собрать demo-readout пакет (evidence-таблица + запись прогона).
+### Фаза 6: Smoke и предъявление ✅ (2026-06-04)
+- [x] `S0-QA-003` — seed/permission/redaction smoke от чистого reset + evidence. _Done: `deal-os/tests/qa-smoke-003.test.ts` (5 SMOKE-блоков от clean reset); 5 evidence-записей в `plans/qa-evidence/`._
+- [x] Собрать demo-readout пакет (evidence-таблица + запись прогона). _Done: `plans/qa-evidence/DEMO-READOUT-sprint-0.md`._
 
 ## Режим исполнения (Шаг 4.0)
 **Гибрид:** линейно по зависимостям (Ф0→…→Ф5); параллелить можно `S0-FND-007` и `S0-QA-002` — **только после заморозки контракта redaction**. **Таймбокс на фазу** + правило середины-провала: «закоммитить рабочее, заглушить зависящий контракт, явно выбрать ветвь А/Б/В» — не доводить застревание до конца спринта (pre-mortem P5).
@@ -177,6 +177,56 @@ _(сюда пишутся отклонения от плана по ходу)_
 - **Reviewer-routing узла 5 включает роль `founder`** (есть в `roles.ts`, но не в seed-users): commercial-категории решают head_of_sales/founder/admin, library — content_owner/admin. В Sprint 0 commercial-решения проверены на head_of_sales (founder-пользователя в seed нет — не блокирует, маршрут покрыт).
 - **`security` добавлен в `APPROVAL_TYPES`** сервиса (есть в спеке §16 reviewer-таблице как отдельная категория, хотя в комментарии схемы Ф2 перечислены price/timeline/scope/legal/commercial/library). Колонка `approval_type` — свободный TEXT, миграция не требуется; категория маппится в `commercial`.
 - **AC7 scope — как понижено review 3.4:** harness делает load→validate→pass/fail на засидированном подмножестве (AIG-EVAL-001/002 + Golden §21.1 + malformed). Контрольный тест доказывает, что harness реально проверяет свойства (ослабленная фикстура → fail), а не всегда зелёный. Полный deterministic-адаптер с `AIG-NEG-001..006` — отдельный тикет (зависимость от стабильной envelope-схемы), не в Sprint 0.
+
+**Фаза 6 (2026-06-04):**
+- **Smoke-сюита — отдельная интеграционная проверка от ЧИСТОГО reset** (`tests/qa-smoke-003.test.ts`), а не повтор юнит-тестов: один прогон reset→migrate→seed→{seed/permission/redaction/write-helper/envelope}. Доказывает, что слои работают вместе с пустой БД (а не только изолированно).
+- **«Запись прогона smoke» = реальный CLI-вывод** (`db:reset`+`db:seed`×2+`build`+`vitest`), вставлен в demo-readout дословно: seed#1 `inserted=31, manifest_checked=15`, seed#2 `inserted=0`, build-роуты, `58 passed`. Это и есть требуемая для нетех. стейкхолдера «запись прогона».
+- **Evidence Build = `6fb989b`** (HEAD на момент прогона — тестируемый код фундамента весь там); сама smoke-сюита `qa-smoke-003` + evidence-файлы коммитятся этой фазой Ф6. Это честно зафиксировано в каждом evidence-файле (тестируемый слой не менялся в Ф6).
+- **AC8 «application к QA-AN-005» включён**, хотя в подсказке Ф6 в раннере он не перечислен в команде явно — AC8 буквально требует QA-AN-005; покрыт отдельной записью + ссылкой на `qa-audit-004`/`qa-mgr-003`.
+- **demo-readout формат** задан самостоятельно (жёсткой схемы в спеках нет): таблица «возможность → бизнес-смысл → доказательство» + дословный прогон + «чего намеренно нет». Цель — предъявимость нетехническому стейкхолдеру (закрытие найденного в review 3.4 блокера).
+
+## Итог Sprint 0 — ПОЛНЫЙ self-audit AC0–AC10 (Шаг 4.2)
+
+**Все 11 AC закрыты. Ветвь исхода: А (полная активация).**
+
+### Сводная таблица AC
+| AC | Статус | Фаза | Доказательство (gate) |
+|---|---|---|---|
+| AC0 Репозиторий+решения | ✅ | Ф0 | репо/CI/Zod/vitest (dd28eb8) |
+| AC1 Editorial-shell | ✅ | Ф1 | QA-SHELL-001 5/5 |
+| AC2 Данные+seed | ✅ | Ф2 | QA-SEED-001 6/6; seed#1=31/seed#2=0 |
+| AC3 Route/entity guards | ✅ | Ф3 | QA-SEC-001 6/6 (ownership) |
+| AC4 Redaction RU-PII | ✅ | Ф4 | QA-RB-006 13/13 |
+| AC5 Write helper порядок+конкуренция | ✅ | Ф4 | QA-AUDIT-004 6/6 |
+| AC6 Envelope+AIActionLog | ✅ | Ф5 | QA-AI-001/002 6/6 |
+| AC7 Eval-harness | ✅ | Ф5 | AIG-EVAL-001 5/5 |
+| AC8 Evidence+demo-readout | ✅ | Ф6 | 5 evidence + DEMO-READOUT; QA-smoke 5/5 |
+| AC9 M0 decisions | ✅ | Ф0 | S0-DEC-001 §2/§4 |
+| AC10 Approval lifecycle | ✅ | Ф5 | QA-MGR-003 6/6 (+QA-PROP-008) |
+
+### Сводный exit-gate Sprint 0 (Execution Pack §4.1) — все пункты ✅
+- app skeleton boots locally → AC1 (editorial-shell, `npm run dev`/`build`).
+- SQLite connection, migrations, idempotent seed → AC2.
+- users/roles + `/api/me` → AC3 (S0-FND-005).
+- route + entity guards раздельно → AC3 (S0-FND-006).
+- privacy classes + redaction + hash helper → AC4.
+- central write helper пишет AuditLog + локальный AnalyticsEvent после валидной tx → AC5.
+- Approval schema/scaffold для follow-up/proposal gates → AC10.
+- AIOutputEnvelope validator + AIActionLog stub → AC6.
+- seed fixture manifest (users/deal-core/safety notes) → AC2 (manifest_checked=15).
+- QA-evidence template для QA-SEED-001/QA-SEC-001/QA-SEC-003/QA-AUDIT-004/QA-AN-005 → AC8.
+- M0 critical decisions записаны → AC9.
+
+### Verification (3 шага, на момент закрытия)
+1. _Команды._ Тулчейн зелёный: **test 58/58** (9 файлов), typecheck ✅, lint ✅, build ✅; live `db:reset`+`db:seed`×2 → `inserted=31`/`inserted=0`, `manifest_checked=15`, `seed_run_phase8_v1`.
+2. _Соответствие._ Все 11 AC и все 11 пунктов exit-gate §4.1 имеют прямой gate (см. таблицы). QA-RB scope-блок соблюдён (QA-RB-006 закрыт; остальные QA-RB вне Sprint 0 — зафиксировано).
+3. _Доказательство file:line._ см. строки AC0-AC10 выше + `plans/qa-evidence/*`.
+
+### Impact Analysis (4 проверки)
+1. _Регрессии._ Нет: каждый слой добавлял изолированные модули; финальная сюита 58/58 включает все прежние фазы. Build-роуты неизменны (`/`, `/_not-found`, `ƒ /api/me`).
+2. _Связность с планом._ Закрыты все AC + exit-gate. Non-goals целы во всём спринте: нет UI-модулей сделки, нет live-AI, нет внешних отправок. Все 15 pre-mortem точек сняты контрмерами (P1-P15 покрыты фазами/тестами).
+3. _Безопасность/приватность._ raw off (узел 4), redaction до логов, envelope fail-safe, ownership-гард по умолчанию закрыт, секреты не в git (`*.db*` ignored). Сквозной smoke от чистого reset подтверждает интеграцию.
+4. _Долг/хвосты (перенос в Sprint 1+, не блокирует):_ полный eval-адаптер AIG-NEG-001..006 (отдельный тикет); AI-провайдер + envelope provisional (D-020); approval-UI + invalidate-on-change в реальные deal-мутации; Playwright/E2E (нет UI); вендорная копия manifest — ручная синхронизация; first push в remote Канала 1 + GH Actions-прогон (команды идентичны локальным). Детальный training-entry слайс — перед Sprint 1 (pre-mortem P10).
 
 ## Итог фазы (Шаг 4.2)
 
