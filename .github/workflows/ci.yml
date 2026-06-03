@@ -18,6 +18,11 @@ jobs:
   verify:
     name: lint · typecheck · test · build
     runs-on: ubuntu-latest
+    # Приложение живёт в подпапке deal-os/ (раскладка В, S0-DEC-001 D-001-amended):
+    # Next запускается из директории без коллизии с корневой vault-папкой App/.
+    defaults:
+      run:
+        working-directory: deal-os
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -27,6 +32,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: deal-os/package-lock.json
 
       - name: Install (clean, from lockfile)
         run: npm ci

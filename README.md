@@ -17,16 +17,31 @@ cockpit сделки. Это **репозиторий кода (Канал 1)**.
 `nextjs-agent-rules`). Не опираться на устаревшие паттерны по памяти.
 
 ## Стек
-Next.js 16 (App Router, `src/app`) · TypeScript · Tailwind v4 · Zod (validation) ·
+Next.js 16 (App Router) · TypeScript · Tailwind v4 · Zod (validation) ·
 Vitest (test runner). В Фазе 2 добавляется SQLite + Drizzle ORM. AI — supervised
 server routes; в Sprint 0 deterministic, без live-провайдера.
 
-> Примечание по структуре: приложение живёт в `src/app/` (флаг `--src-dir`). Это
-> сознательно — корневая папка `App/` (зеркало спек-пакета Канала 2) на
-> case-insensitive файловой системе macOS иначе коллидировала бы с Next-`app/`.
+## Структура (раскладка В)
+Приложение живёт в подпапке **`deal-os/`** (`deal-os/src/app/…`), git — в корне.
+Это сознательно: на case-insensitive файловой системе macOS корневая папка `App/`
+(зеркало спек-пакета Канала 2) совпадает с `app/`, и `next dev` принимал бы `App/`
+за корень App-Router (→ `/` отдавал 404). Запуск Next из `deal-os/`, где нет `App/`,
+снимает коллизию (`--src-dir` её НЕ снимал — Next зондирует корневой `app` независимо).
+
+```
+03-Sales-OS/            ← git root (Канал 1)
+├─ deal-os/             ← Next.js приложение (весь код тут)
+│  ├─ src/app/          ← роуты, layout, globals.css
+│  ├─ tests/            ← Vitest
+│  └─ package.json, *.config.*
+├─ plans/, .claude/, .github/   ← рабочие артефакты (трекаются)
+└─ business/, App/, sales-*.md  ← зеркало Канала 2 (gitignored)
+```
 
 ## Команды
+Все npm-команды выполняются **из `deal-os/`**:
 ```bash
+cd deal-os
 npm install       # установка зависимостей
 npm run dev       # дев-сервер (http://localhost:3000)
 npm run build     # продакшн-сборка
@@ -37,8 +52,8 @@ npm run test:run  # Vitest (single run, для CI)
 ```
 
 ## CI
-`.github/workflows/ci.yml` — на каждый push/PR в `main`: `lint → typecheck → test → build`.
-Гейт соответствует AC0 (Sprint 0) и тикету `S0-QA-001`.
+`.github/workflows/ci.yml` — на каждый push/PR в `main`: `lint → typecheck → test → build`
+(с `working-directory: deal-os`). Гейт соответствует AC0 (Sprint 0) и тикету `S0-QA-001`.
 
 ## Каналы хранения (модель КвантЛаб, шаг 0.2)
 - **Канал 1 (этот репозиторий):** код приложения + рабочие артефакты (`plans/`, `.claude/`).

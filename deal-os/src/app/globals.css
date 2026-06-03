@@ -1,0 +1,81 @@
+@import "tailwindcss";
+
+/*
+  Дизайн-система v1 — Editorial Growth OS (Design System Tokens v1).
+  Чистый белый фон, золото, serif-дисплей, hairline-иерархия. Тёмной темы НЕТ (D-3).
+  Канон значений — App/Outputs/Team lab/Build-ready/Design System Tokens v1.
+*/
+
+:root {
+  /* Цвет */
+  --canvas: #ffffff;
+  --surface: #ffffff;
+  --surface-muted: #f6f6f5;
+  --ink: #171411;
+  --ink-secondary: #5f574e;
+  --line: #e6e4e1;
+  --accent: #a77a2d; /* золото: иконки/индикаторы/крупное */
+  --accent-strong: #7b571d; /* тёмное золото: текст на белом, контраст ≥4.5:1 */
+  --success: #4f8b63;
+  --warning: #d59734;
+  --risk: #c75b50;
+  --info: #6e8faf;
+
+  /* Радиусы */
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --r-pill: 999px;
+
+  /* Тени (минимум — editorial держится на hairline) */
+  --shadow-1: 0 1px 2px rgb(23 20 17 / 0.04), 0 2px 8px rgb(23 20 17 / 0.04);
+  --shadow-2: 0 8px 28px rgb(23 20 17 / 0.10);
+}
+
+@theme inline {
+  /* Цветовые утилиты Tailwind (bg-canvas, text-ink, border-line, text-accent-strong, ...) */
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-ink: var(--ink);
+  --color-ink-secondary: var(--ink-secondary);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-risk: var(--risk);
+  --color-info: var(--info);
+
+  /* Семейства шрифтов (font-serif / font-sans) */
+  --font-serif: var(--ff-display), Georgia, "Times New Roman", serif;
+  --font-sans: var(--ff-body), system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* Радиусы (rounded-sm/md/lg) */
+  --radius-sm: var(--r-sm);
+  --radius-md: var(--r-md);
+  --radius-lg: var(--r-lg);
+}
+
+body {
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  /* Тёплый near-black текст, табличные цифры в данных задаются точечно классом .tabular */
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* A11y: альтернатива анимациям при prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
