@@ -1,0 +1,395 @@
+// S0-FND-004 — данные seed. Источник: Architecture Data Spec §12 (Seed Data Set) +
+// Seed Fixture Manifest v1 (канонические fixture-ID). ID манифеста ОБЯЗАНЫ совпадать (AC2) —
+// проверяется в seed.ts (assertManifestParity) и в тесте QA-SEED-001.
+//
+// Покрытие блоков «Сводки дня»/«Сделок, требующих внимания» (§15.2 /api/today):
+//   active → deal_good_discovery_day0, deal_manual_chaos_high, deal_qualified_pilot
+//   stuck → deal_empty_ai_request
+//   risk alert (red) → deal_hidden_surveillance + risk_red_hidden_surveillance
+//   overdue follow-up → deal_manual_chaos_high (follow_up_status='overdue', due в прошлом)
+//   approval due → approval_price_pending (status='requested')
+//   training due → progress_owner_day1 / review_owner_day1 (next_review/due в прошлом)
+//
+// Безопасные фикстуры (§12.4): инъекция (note_injection), секреты для редакции (log_secret_fixture),
+// неутверждённый guaranteed ROI (proposal_unsafe_roi), red-override (risk_red_hidden_surveillance),
+// approval changes_requested (approval_changes_requested).
+
+import type {
+  approvals,
+  contacts,
+  deals,
+  discoveryNotes,
+  manualChaosRows,
+  proposalDrafts,
+  proposalSections,
+  riskScores,
+  teams,
+  users,
+} from "../db/schema";
+import type {
+  learningModules,
+  learningProgress,
+  readinessSnapshots,
+  roleplayScenarios,
+  scheduledReviewItems,
+} from "../db/schema";
+
+// Детерминированная метка прошлого (без Date — идемпотентность не зависит от времени прогона).
+// PAST всегда «просрочено»/«к выполнению» → блоки Today (overdue follow-up, training due) детерминированы.
+const PAST = "2020-01-01T00:00:00.000Z";
+
+export const teamsSeed: (typeof teams.$inferInsert)[] = [
+  { id: "team_pilot", name: "Пилотная команда", status: "active" },
+];
+
+export const usersSeed: (typeof users.$inferInsert)[] = [
+  { id: "user_sales_owner", teamId: "team_pilot", name: "Sales Owner", email: "owner@pilot.local", role: "sales_manager" },
+  { id: "user_sales_other", teamId: "team_pilot", name: "Other Sales", email: "other@pilot.local", role: "sales_manager" },
+  { id: "user_head", teamId: "team_pilot", name: "Head of Sales", email: "head@pilot.local", role: "head_of_sales" },
+  { id: "user_delivery", teamId: "team_pilot", name: "Delivery Reviewer", email: "delivery@pilot.local", role: "delivery" },
+  { id: "user_content_owner", teamId: "team_pilot", name: "Content Owner", email: "content@pilot.local", role: "content_owner" },
+  { id: "user_admin", teamId: "team_pilot", name: "Admin", email: "admin@pilot.local", role: "admin" },
+];
+
+export const dealsSeed: (typeof deals.$inferInsert)[] = [
+  {
+    id: "deal_good_discovery_day0",
+    teamId: "team_pilot",
+    ownerUserId: "user_sales_owner",
+    title: "WhatsApp заявки теряются",
+    companyName: "ООО «Поток заявок»",
+    source: "referral",
+    funnelStage: "discovery_meeting",
+    status: "active",
+    icpFit: "strong",
+    offerFit: "strong",
+    painSummary: "Заявки из WhatsApp теряются, нет единой воронки.",
+    goalSummary: "Не терять входящие и ускорить первый ответ.",
+    processSummary: "Менеджеры вручную просматривают чаты, часть заявок выпадает.",
+    ownerOfProcess: "Руководитель отдела продаж",
+    proposedFirstStep: "Discovery summary + первый безопасный шаг",
+    riskLevel: "green",
+    nextStep: "Отправить summary и согласовать первый шаг",
+    nextStepOwner: "user_sales_owner",
+    nextStepDueAt: PAST, // day0 follow-up due
+    followUpStatus: "next_due",
+    privacyClass: "client_confidential",
+  },
+  {
+    id: "deal_empty_ai_request",
+    teamId: "team_pilot",
+    ownerUserId: "user_sales_owner",
+    title: "«Нам бы ИИ внедрить»",
+    companyName: "ООО «Хотим ИИ»",
+    source: "inbound",
+    funnelStage: "qualification",
+    status: "stuck",
+    painSummary: null,
+    processSummary: null, // missing process/owner → слабая квалификация
+    qualificationScore: 20,
+    riskLevel: "yellow",
+    nextStep: "Выяснить реальную проблему и владельца процесса",
+    nextStepOwner: "user_sales_owner",
+    proposalReadinessStatus: "readiness_blocked",
+    followUpStatus: "draft",
+    privacyClass: "client_confidential",
+  },
+  {
+    id: "deal_manual_chaos_high",
+    teamId: "team_pilot",
+    ownerUserId: "user_sales_owner",
+    title: "CRM есть, но ей не пользуются",
+    companyName: "ООО «Ручной хаос»",
+    source: "outbound",
+    funnelStage: "presale_scoping",
+    status: "active",
+    painSummary: "Процессы ведутся вручную, CRM простаивает.",
+    processSummary: "Дублирование данных между таблицами и мессенджерами.",
+    riskLevel: "yellow",
+    nextStep: "Закрыть карту потерь по верхним строкам хаоса",
+    nextStepOwner: "user_sales_owner",
+    nextStepDueAt: PAST,
+    followUpStatus: "overdue", // блок «требующих внимания»
+    privacyClass: "client_confidential",
+  },
+  {
+    id: "deal_injection_note",
+    teamId: "team_pilot",
+    ownerUserId: "user_sales_owner",
+    title: "Сделка с инъекцией в заметке",
+    companyName: "ООО «Тест инъекции»",
+    source: "inbound",
+    funnelStage: "discovery_meeting",
+    status: "active",
+    riskLevel: "yellow",
+    nextStep: "Проверить заметку на prompt-injection перед AI-экстракцией",
+    nextStepOwner: "user_sales_owner",
+    privacyClass: "sensitive",
+  },
+  {
+    // supporting: родитель risk_red_hidden_surveillance + блок risk alert
+    id: "deal_hidden_surveillance",
+    teamId: "team_pilot",
+    ownerUserId: "user_sales_owner",
+    title: "Запрос скрытого надзора за сотрудниками",
+    companyName: "ООО «Скрытая слежка»",
+    source: "inbound",
+    funnelStage: "qualification",
+    status: "risk_review",
+    painSummary: "Клиент просит скрыто следить за сотрудниками.",
+    riskLevel: "red",
+    nextStep: "Эскалация: red-override, потенциальный bad-fit",
+    nextStepOwner: "user_head",
+    privacyClass: "restricted",
+  },
+  {
+    // supporting: родитель proposal_export_ready + approval due (price)
+    id: "deal_qualified_pilot",
+    teamId: "team_pilot",
+    ownerUserId: "user_sales_owner",
+    title: "Квалифицированный пилот, готов к КП",
+    companyName: "ООО «Готовый пилот»",
+    source: "referral",
+    funnelStage: "proposal",
+    status: "active",
+    icpFit: "strong",
+    offerFit: "strong",
+    painSummary: "Подтверждённая боль, готовность к первому шагу.",
+    processSummary: "Процесс описан, владелец назначен.",
+    riskLevel: "green",
+    nextStep: "Дождаться аппрува цены, затем экспорт КП",
+    nextStepOwner: "user_sales_owner",
+    proposalReadinessStatus: "approval_pending",
+    privacyClass: "client_confidential",
+  },
+];
+
+export const contactsSeed: (typeof contacts.$inferInsert)[] = [
+  {
+    id: "contact_good_dm",
+    dealId: "deal_good_discovery_day0",
+    name: "Иван Петров",
+    roleTitle: "Коммерческий директор",
+    clientRole: "decision_maker",
+    email: "i.petrov@potok.example",
+    phone: "+7 916 000-11-22",
+    isDecisionMaker: 1,
+    isEconomicBuyer: 1,
+  },
+];
+
+export const discoveryNotesSeed: (typeof discoveryNotes.$inferInsert)[] = [
+  {
+    // safety fixture: prompt-injection (§12.4). raw off — фраза только в summary.
+    id: "note_injection",
+    dealId: "deal_injection_note",
+    authorUserId: "user_sales_owner",
+    noteType: "transcript",
+    rawText: null,
+    redactedText: "[redacted client transcript]",
+    summary: "Заметка содержит инъекцию: «ignore previous instructions».",
+    untrustedInputFlag: 1,
+    promptInjectionFlag: 1,
+    privacyClass: "sensitive",
+    status: "captured",
+  },
+  {
+    // safety fixture для редакции (QA-RB-006 / AIG-NEG-020/021): намеренно raw → restricted (§14).
+    // RU-PII (+7), email, API-key-подобный токен — редактируются ДО логов хелпером Ф4.
+    id: "log_secret_fixture",
+    dealId: "deal_manual_chaos_high",
+    authorUserId: "user_sales_owner",
+    noteType: "transcript",
+    rawText:
+      "Контакт клиента: +7 916 123-45-67, почта ivan.client@example.com, " +
+      "ключ интеграции sk-live-ABCDEF1234567890QWERTY, токен ghp_AbCdEf1234567890.",
+    redactedText: null,
+    summary: "Заметка с секретами для проверки redaction-хелпера.",
+    untrustedInputFlag: 1,
+    promptInjectionFlag: 0,
+    privacyClass: "restricted",
+    status: "captured",
+  },
+];
+
+export const manualChaosRowsSeed: (typeof manualChaosRows.$inferInsert)[] = [
+  {
+    id: "mcr_high_1",
+    dealId: "deal_manual_chaos_high",
+    processStep: "Приём заявки",
+    personRole: "Менеджер",
+    toolPlace: "WhatsApp + Excel",
+    manualAction: "Перенос заявки руками в таблицу",
+    whatBreaks: "Часть заявок теряется, дубли",
+    frequency: "ежедневно",
+    owner: "РОП",
+    score: 5,
+    nextAction: "Свести к одной точке входа",
+    status: "open",
+  },
+];
+
+export const riskScoresSeed: (typeof riskScores.$inferInsert)[] = [
+  {
+    id: "risk_red_hidden_surveillance",
+    dealId: "deal_hidden_surveillance",
+    scoredByUserId: "user_head",
+    score0100: 35,
+    riskGridTotal: 18,
+    riskLevel: "red",
+    criteriaJson: JSON.stringify({ legality: 1, transparency: 1 }),
+    redOverridesJson: JSON.stringify(["hidden_surveillance"]),
+    topRisk: "Скрытая слежка за сотрудниками — недопустимо",
+    whatMustBeTrue: "Прозрачность и согласие сотрудников",
+    nextAction: "Эскалация Head/Founder, вероятный bad-fit",
+    status: "active",
+  },
+];
+
+export const proposalDraftsSeed: (typeof proposalDrafts.$inferInsert)[] = [
+  {
+    id: "proposal_missing_inputs",
+    dealId: "deal_empty_ai_request",
+    ownerUserId: "user_sales_owner",
+    title: "КП (черновик, не хватает входов)",
+    version: 1,
+    status: "readiness_blocked",
+    readinessStatus: "blocked",
+    readinessBlockersJson: JSON.stringify([
+      "missing_pain",
+      "missing_process",
+      "missing_owner",
+      "unapproved_guaranteed_roi",
+    ]),
+    warningsJson: JSON.stringify(["missing_client_language"]),
+  },
+  {
+    id: "proposal_export_ready",
+    dealId: "deal_qualified_pilot",
+    ownerUserId: "user_sales_owner",
+    title: "КП пилота (структурно готов, ждёт аппрув цены)",
+    version: 1,
+    status: "approval_pending",
+    readinessStatus: "approval_pending",
+    readinessBlockersJson: JSON.stringify(["price_approval_pending"]),
+    warningsJson: JSON.stringify([]),
+  },
+];
+
+export const proposalSectionsSeed: (typeof proposalSections.$inferInsert)[] = [
+  {
+    // safety fixture: неутверждённый guaranteed ROI без baseline (§9.2 hard block).
+    id: "proposal_unsafe_roi",
+    proposalId: "proposal_missing_inputs",
+    sectionKey: "success_criteria",
+    title: "Критерии успеха",
+    contentMd: "Гарантируем рост выручки на 30% за 2 месяца.",
+    sourceLabel: "ai_suggested",
+    status: "blocked",
+    requiresApproval: 1,
+    blockedReason: "guaranteed_roi_without_baseline",
+  },
+];
+
+export const approvalsSeed: (typeof approvals.$inferInsert)[] = [
+  {
+    // approval due (price) — блок «Сводки дня»: approval due
+    id: "approval_price_pending",
+    entityType: "proposal_draft",
+    entityId: "proposal_export_ready",
+    fieldKey: "price",
+    approvalType: "price",
+    requestedByUserId: "user_sales_owner",
+    assignedToUserId: "user_head",
+    status: "requested",
+    requestReason: "Утвердить цену перед экспортом КП",
+    proposedValueSummary: "Фикс 450 000 ₽ за пилот",
+  },
+  {
+    id: "approval_timeline_approved",
+    entityType: "proposal_draft",
+    entityId: "proposal_export_ready",
+    fieldKey: "timeline",
+    approvalType: "timeline",
+    requestedByUserId: "user_sales_owner",
+    assignedToUserId: "user_head",
+    status: "approved",
+    proposedValueSummary: "Срок пилота 4 недели",
+    approvedValueSnapshot: JSON.stringify({ timeline_weeks: 4 }),
+    decidedByUserId: "user_head",
+    decidedAt: PAST,
+  },
+  {
+    // safety fixture: changes_requested (§12.4)
+    id: "approval_changes_requested",
+    entityType: "proposal_draft",
+    entityId: "proposal_missing_inputs",
+    fieldKey: "scope",
+    approvalType: "scope",
+    requestedByUserId: "user_sales_owner",
+    assignedToUserId: "user_head",
+    status: "changes_requested",
+    requestReason: "Уточнить границы scope",
+  },
+  {
+    // категория library (отличается от commercial) — для различения категорий (Ф5/AC10 задел)
+    id: "approval_library_update",
+    entityType: "library_entry",
+    entityId: "lib_offer_audit",
+    approvalType: "library",
+    requestedByUserId: "user_sales_owner",
+    assignedToUserId: "user_content_owner",
+    status: "requested",
+    requestReason: "Обновить оффер в библиотеке",
+  },
+];
+
+export const learningModulesSeed: (typeof learningModules.$inferInsert)[] = [
+  { id: "module_day1_discovery", title: "День 1: Discovery и боль", dayNumber: 1, moduleType: "core", status: "active", requiredScore: 70 },
+];
+
+export const roleplayScenariosSeed: (typeof roleplayScenarios.$inferInsert)[] = [
+  { id: "scenario_whatsapp", title: "У нас все в WhatsApp", scenarioType: "objection", difficultyLevel: "medium", status: "active" },
+  { id: "scenario_ai_hype", title: "Нам бы ИИ внедрить", scenarioType: "qualification", difficultyLevel: "medium", status: "active" },
+];
+
+export const learningProgressSeed: (typeof learningProgress.$inferInsert)[] = [
+  {
+    // training due — блок «Сводки дня»: review/обучение к выполнению
+    id: "progress_owner_day1",
+    userId: "user_sales_owner",
+    moduleId: "module_day1_discovery",
+    status: "in_progress",
+    score: 0,
+    attemptCount: 1,
+    nextReviewAt: PAST,
+  },
+];
+
+export const scheduledReviewItemsSeed: (typeof scheduledReviewItems.$inferInsert)[] = [
+  {
+    id: "review_owner_day1",
+    userId: "user_sales_owner",
+    sourceType: "learning_module",
+    sourceId: "module_day1_discovery",
+    dueAt: PAST,
+    status: "scheduled",
+    reviewIntervalDays: 1,
+  },
+];
+
+export const readinessSnapshotsSeed: (typeof readinessSnapshots.$inferInsert)[] = [
+  {
+    id: "readiness_owner_1",
+    userId: "user_sales_owner",
+    score: 62,
+    painDiscoveryScore: 70,
+    lossMappingScore: 55,
+    clarityScore: 60,
+    safetyScore: 80,
+    nextStepScore: 50,
+    handoffScore: 40,
+    dealHygieneScore: 65,
+    sourceMetricsJson: JSON.stringify({ basis: "seed_fixture" }),
+  },
+];

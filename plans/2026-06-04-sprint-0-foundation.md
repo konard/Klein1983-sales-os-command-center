@@ -13,7 +13,7 @@
 Фаза закрыта, когда выполнены ВСЕ условия:
 - [x] **AC0.** Репозиторий Канал 1 поднят: git + scaffold + CI + перенос `.claude/settings`; в `S0-DEC-001` зафиксированы validation-стек (Zod) и test-runner. _Проверка:_ репо собирается, CI зелёный. ✅ _Доказательство: коммит dd28eb8 (31 файл); `package.json:18` (zod), `:23` (vitest); `.github/workflows/ci.yml:1`; тулчейн lint/typecheck/test/build зелёный локально (GH Actions-прогон — после первого push в remote, команды идентичны)._
 - [x] **AC1.** App грузится локально (`npm run dev`); первый экран — нейтральный **editorial-shell по `Design System Tokens v1`** (белый/золото/serif/hairline), без landing/hero/AI-magic. Конкретный role-зависимый вход НЕ кодируется (это Sprint 1). _Проверка:_ `QA-SHELL-001`. ✅ _Доказательство: `plans/qa-evidence/QA-SHELL-001.md` (build 4cf1443: dev `/`→200 serif H1, `/nonexistent`→404, build `Route (app) /`, vitest 5/5); `deal-os/src/app/page.tsx`, `globals.css` (токены @theme), `layout.tsx:5-17` (serif+sans кириллица, lang=ru)._
-- [ ] **AC2.** SQLite + миграции + идемпотентный seed: двойной прогон без дублей; `seed_runs` пишет name/version/status; **fixture-ID совпадают с manifest**; seed покрывает **training/readiness fixtures** и данные блоков «Сводки дня»/«Сделок, требующих внимания». _Проверка:_ `QA-SEED-001`.
+- [x] **AC2.** SQLite + миграции + идемпотентный seed: двойной прогон без дублей; `seed_runs` пишет name/version/status; **fixture-ID совпадают с manifest**; seed покрывает **training/readiness fixtures** и данные блоков «Сводки дня»/«Сделок, требующих внимания». _Проверка:_ `QA-SEED-001`. ✅ _Доказательство: `deal-os/tests/qa-seed-001.test.ts` (6/6: idempotent run1 succeeded/run2 skipped, seed_runs name/version/status, manifest-parity, Today-блоки, safety); seed-логика `deal-os/src/seed/seed.ts:96` (assertManifestParity), `:131` (onConflictDoNothing), `:142` (seed_runs); WAL+busy_timeout одно соединение `deal-os/src/db/client.ts:33-35,:62-71`; миграции `deal-os/drizzle/0000_infra_submigration.sql` (4 инфра-таблицы) → `0001_domain_v0.sql` (19 доменных). Прогон: seed#1 inserted=31 / seed#2 inserted=0._
 - [ ] **AC3.** Раздельные route- и entity-guards (архитектурно отделены); negative-фикстура: чужой sales не видит приватную сделку. _(Delivery/handoff-ограничение перенесено в спринт, где появляется handoff-схема — в Sprint 0 её нет.)_ _Проверка:_ `QA-SEC-001`, `QA-SEC-004` (в части ownership).
 - [ ] **AC4.** Redaction/hash helper редактирует засидированный набор негативов до логов, **включая русские PII-форматы (+7 телефоны, кириллица)**, email, токены, длинные raw-блоки; unit-тесты зелёные. _Проверка:_ `QA-RB-006`, `QA-SEC-002/003`.
 - [ ] **AC5.** Порядок записи **validate → redact → transaction → log**; central write helper пишет AuditLog + AnalyticsEvent только после валидной транзакции; тест подтверждает отсутствие raw PII в AuditLog. SQLite настроен (WAL + busy_timeout, одно соединение) + тест конкурентной записи. _Проверка:_ `QA-AUDIT-004`, `QA-AN-005`.
@@ -46,11 +46,11 @@
 - [x] `S0-FND-001` — scaffold Next.js/TS, editorial-shell placeholder по Design Tokens (без landing). _Done: `deal-os/src/app/*` (токены v1, serif masthead, палитра статусов, lang=ru)._
 - [x] `S0-QA-001` — test runner + QA-evidence шаблон. _Done: `deal-os/vitest.config.ts`, `deal-os/tests/qa-shell-001.test.tsx` (5/5), `plans/qa-evidence/TEMPLATE.md`._
 
-### Фаза 2: Данные и seed
-- [ ] `S0-FND-002` — SQLite connection (WAL + busy_timeout, одно соединение) + миграции + reset.
-- [ ] **Инфра-подмиграция отдельно** (audit_logs, analytics_events, ai_action_logs, seed_runs) — до доменных таблиц, чтобы Ф4-Ф5 не встали (pre-mortem P1).
-- [ ] `S0-FND-003` — доменная schema v0 (users, deals, contacts, discovery_notes, call_reviews, manual_chaos_rows, loss_rows, risk_scores, approvals + training/readiness fixtures-таблицы).
-- [ ] `S0-FND-004` — идемпотентный seed runner + `seed_runs` версия + сверка fixture-ID с manifest.
+### Фаза 2: Данные и seed ✅ (2026-06-04)
+- [x] `S0-FND-002` — SQLite connection (WAL + busy_timeout, одно соединение) + миграции + reset. _Done: `deal-os/src/db/client.ts` (синглтон + PRAGMA), `migrate.ts`, `reset.ts`; команды `db:generate/migrate/reset/seed`; DB_PATH→`data/` (D-023) + `.nvmrc`/`engines`._
+- [x] **Инфра-подмиграция отдельно** (audit_logs, analytics_events, ai_action_logs, seed_runs) — до доменных таблиц, чтобы Ф4-Ф5 не встали (pre-mortem P11). _Done: `drizzle/0000_infra_submigration.sql` = ровно 4 инфра-таблицы; домен — в `0001`._
+- [x] `S0-FND-003` — доменная schema v0 (users, deals, contacts, discovery_notes, call_reviews, manual_chaos_rows, loss_rows, risk_scores, approvals + training/readiness fixtures-таблицы). _Done: `deal-os/src/db/schema/{infra,domain,training}.ts` (23 таблицы); deals покрывает поля блоков Today (§15.2)._
+- [x] `S0-FND-004` — идемпотентный seed runner + `seed_runs` версия + сверка fixture-ID с manifest. _Done: `deal-os/src/seed/{seed,fixtures}.ts`; manifest вендорен в `src/seed/seed-fixture-manifest.v1.json`; двойной прогон без дублей._
 
 ### Фаза 3: Доступ и роли
 - [ ] `S0-FND-005` — users/roles + `/api/me`.
@@ -146,5 +146,27 @@ _(сюда пишутся отклонения от плана по ходу)_
 - **Шрифты:** Source Serif 4 (display) + Inter (body), оба с `cyrillic`. Тёмной темы нет (D-3). Дефолтные scaffold-страница/Geist заменены.
 - **QA-evidence формат** задан самостоятельно (в спеках жёсткой схемы нет): шаблон + обязательные поля build/seed/version (`plans/qa-evidence/TEMPLATE.md`).
 
+**Фаза 2 (2026-06-04):**
+- **Инфра-подмиграция = отдельный файл миграции** (не только порядок в одном): сгенерированы две миграции — `0000_infra_submigration` (audit_logs, analytics_events, ai_action_logs, seed_runs) и `0001_domain_v0` (домен + training). Реализует pre-mortem P11 как реальную раннюю миграцию, а не порядок CREATE внутри одной. _Способ: двухшаговый `drizzle-kit generate` (index.ts сперва реэкспортит только infra)._
+- **Манифест вендорен в репозиторий** (`deal-os/src/seed/seed-fixture-manifest.v1.json`) — копия канона `App/Outputs/Team lab/Build-ready/Seed Fixture Manifest v1.json`. Причина: канон-зеркало (`App/`) в `.gitignore`, CI его не видит → проверка fixture-ID была бы негерметичной. Копия синхронна канону (версия `seed_run_phase8_v1`). _Если канон меняется — обновить вендорную копию._
+- **Scope schema v0:** к таблицам из тикета добавлены `teams` (родитель users/deals), `proposal_drafts`/`proposal_sections` (обязательны — манифест содержит fixture `proposal_*`), и полный §7.4 training-набор (чтобы Sprint 1 training-entry не требовал доп. миграции). Не добавлены вне scope: handoffs, follow_up_drafts, export_logs, library_*, manager_* — это последующие фазы/спринты.
+- **seed_runs — трасса прогонов:** каждый прогон пишет строку (succeeded на первом, skipped когда вставок 0). «Без дублей» проверяется по доменным таблицам (inserted=0 на повторе), не по seed_runs (это намеренный аудит-лог прогонов).
+- **FK-политика:** инфра-логи НЕ ссылаются FK на домен (actor/user/deal — TEXT-ссылки): лог должен переживать удаление сущности и не блокировать запись аудита. Внутри доменного графа FK включены (`foreign_keys=ON`).
+- **better-sqlite3 в CI:** нативный модуль; `npm ci` пересобирает под ubuntu (D-023). Локально сборка прошла (sqlite 3.53.1). Полный GH Actions-прогон — после первого push.
+
 ## Итог фазы (Шаг 4.2)
-_(self-audit по AC + Verification + Impact Analysis + выбор ветви А/Б/В — заполняется при закрытии)_
+
+**Self-audit AC2 — ✅ ЗАКРЫТ.**
+
+**Verification (3 шага):**
+1. _Команды собираются/выполняются._ `db:reset`→`db:seed`×2 локально: seed#1 `succeeded inserted=31`, seed#2 `skipped inserted=0`; счётчики таблиц стабильны (users=6, deals=6, …). Тулчейн зелёный: **test 11/11** (QA-SHELL-001 5 + QA-SEED-001 6), typecheck ✅, lint ✅, build ✅.
+2. _Соответствие требованию AC2._ QA-SEED-001 прямо проверяет все 4 под-условия AC2: (a) двойной прогон без дублей; (b) `seed_runs` пишет name/version/status; (c) fixture-ID = manifest (`assertManifestParity` + per-id проверки); (d) покрытие training/readiness + блоков «Сводки дня»/«Сделок, требующих внимания» (§15.2). WAL+busy_timeout+одно соединение — `client.ts`.
+3. _Доказательство file:line._ см. строку AC2 выше (client.ts:33-35/62-71, seed.ts:96/131/142, drizzle/0000+0001, qa-seed-001.test.ts).
+
+**Impact Analysis (4 проверки):**
+1. _Регрессии._ Нет: новый код изолирован в `src/db`, `src/seed`, `drizzle/`; ни одна route/page его не импортирует → Ф1 editorial-shell и QA-SHELL-001 не затронуты (5/5 по-прежнему). Build `/` и `/_not-found` те же.
+2. _Связность с планом._ Закрыт ровно AC2; pre-mortem P2 (путь к БД задокументирован — README), P11 (инфра-подмиграция отдельно) сняты. Non-goals не нарушены: нет UI-модулей, нет live-AI, нет внешних отправок.
+3. _Безопасность/приватность._ raw_transcripts off по умолчанию (`discovery_notes.raw_text` nullable, дефолт не пишется); намеренный raw (`log_secret_fixture`) классифицирован `restricted` (§14); инфра-логи без FK на домен (аудит не теряется). Секреты не в git (`*.db*` ignored, проверено `git status`).
+4. _Долг/хвосты._ `loss_rows`/`call_reviews` созданы, но без фикстур (наполнятся в Ф4+). Вендорная копия манифеста требует ручной синхронизации при изменении канона (зафиксировано в Корректировках). esbuild-advisory (dev-only) без изменений. Ничего из этого не блокирует AC2.
+
+**Ветвь исхода:** **А** на уровне фазы (AC2 ✅, smoke-данные зелёные) → переход к Ф3 (доступ и роли). Сводный exit-gate Sprint 0 — после Ф6.
