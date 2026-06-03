@@ -12,7 +12,7 @@
 ## Acceptance criteria
 Фаза закрыта, когда выполнены ВСЕ условия:
 - [x] **AC0.** Репозиторий Канал 1 поднят: git + scaffold + CI + перенос `.claude/settings`; в `S0-DEC-001` зафиксированы validation-стек (Zod) и test-runner. _Проверка:_ репо собирается, CI зелёный. ✅ _Доказательство: коммит dd28eb8 (31 файл); `package.json:18` (zod), `:23` (vitest); `.github/workflows/ci.yml:1`; тулчейн lint/typecheck/test/build зелёный локально (GH Actions-прогон — после первого push в remote, команды идентичны)._
-- [ ] **AC1.** App грузится локально (`npm run dev`); первый экран — нейтральный **editorial-shell по `Design System Tokens v1`** (белый/золото/serif/hairline), без landing/hero/AI-magic. Конкретный role-зависимый вход НЕ кодируется (это Sprint 1). _Проверка:_ `QA-SHELL-001`.
+- [x] **AC1.** App грузится локально (`npm run dev`); первый экран — нейтральный **editorial-shell по `Design System Tokens v1`** (белый/золото/serif/hairline), без landing/hero/AI-magic. Конкретный role-зависимый вход НЕ кодируется (это Sprint 1). _Проверка:_ `QA-SHELL-001`. ✅ _Доказательство: `plans/qa-evidence/QA-SHELL-001.md` (build 4cf1443: dev `/`→200 serif H1, `/nonexistent`→404, build `Route (app) /`, vitest 5/5); `deal-os/src/app/page.tsx`, `globals.css` (токены @theme), `layout.tsx:5-17` (serif+sans кириллица, lang=ru)._
 - [ ] **AC2.** SQLite + миграции + идемпотентный seed: двойной прогон без дублей; `seed_runs` пишет name/version/status; **fixture-ID совпадают с manifest**; seed покрывает **training/readiness fixtures** и данные блоков «Сводки дня»/«Сделок, требующих внимания». _Проверка:_ `QA-SEED-001`.
 - [ ] **AC3.** Раздельные route- и entity-guards (архитектурно отделены); negative-фикстура: чужой sales не видит приватную сделку. _(Delivery/handoff-ограничение перенесено в спринт, где появляется handoff-схема — в Sprint 0 её нет.)_ _Проверка:_ `QA-SEC-001`, `QA-SEC-004` (в части ownership).
 - [ ] **AC4.** Redaction/hash helper редактирует засидированный набор негативов до логов, **включая русские PII-форматы (+7 телефоны, кириллица)**, email, токены, длинные raw-блоки; unit-тесты зелёные. _Проверка:_ `QA-RB-006`, `QA-SEC-002/003`.
@@ -42,9 +42,9 @@
 - [x] `S0-DEC-001` — kickoff decision log (ORM/миграции, validation-стек Zod, test-runner, пилот, аппруверы, экспорт, raw-транскрипты, AI-провайдер; отложенные — owner/date). _Done: `plans/decisions/S0-DEC-001-build-kickoff.md`._
 - [x] `S0-DEC-002` — dependency board / issue tracker. _Done: `plans/decisions/S0-DEC-002-dependency-board.md`._
 
-### Фаза 1: Каркас
-- [ ] `S0-FND-001` — scaffold Next.js/TS, editorial-shell placeholder по Design Tokens (без landing).
-- [ ] `S0-QA-001` — test runner + QA-evidence шаблон.
+### Фаза 1: Каркас ✅ (2026-06-04, коммиты 4cf1443 + close)
+- [x] `S0-FND-001` — scaffold Next.js/TS, editorial-shell placeholder по Design Tokens (без landing). _Done: `deal-os/src/app/*` (токены v1, serif masthead, палитра статусов, lang=ru)._
+- [x] `S0-QA-001` — test runner + QA-evidence шаблон. _Done: `deal-os/vitest.config.ts`, `deal-os/tests/qa-shell-001.test.tsx` (5/5), `plans/qa-evidence/TEMPLATE.md`._
 
 ### Фаза 2: Данные и seed
 - [ ] `S0-FND-002` — SQLite connection (WAL + busy_timeout, одно соединение) + миграции + reset.
@@ -140,6 +140,11 @@ _(сюда пишутся отклонения от плана по ходу)_
 - **Инфра-подмиграция оформлена как `S0-FND-002a`** на доске (`S0-DEC-002`) — отдельно до доменной схемы (pre-mortem P11).
 - **Dev-only advisory** `esbuild≤0.24.2` (vite→vitest) — принят временно, триггер пересмотра = `S0-QA-001`. `S0-DEC-001` §5.
 - **Коммит не запушен** — remote Канала 1 ещё не заведён; CI-прогон в GH Actions — после первого push. Команды CI идентичны локально пройденным.
+
+**Фаза 1 (2026-06-04):**
+- **Раскладка переиграна Б → В** (аменд `S0-DEC-001` D-001). Причина: раскладка Б технически несовместима с `next dev` на case-insensitive APFS — корневая vault-папка `App/` совпадает с `app/`, и dev-резолвер Turbopack принимал её за корень App-Router (`/`→404). Флаг `--src-dir` коллизию НЕ снимал (Next зондирует корневой `app` независимо); конфига-обхода в Next 16 нет. Прод (`next build`/`start`) при этом собирался верно — ломался только dev. Фикс: Next-app перенесён в подпапку `deal-os/` (git остаётся в корне), CI получил `working-directory: deal-os`. Решение владельца «В» 2026-06-04. _Самокритика: при рекомендации Б я пометил риск `App/↔app/`, но ошибочно счёл его снятым через `src/` — для dev это неверно._
+- **Шрифты:** Source Serif 4 (display) + Inter (body), оба с `cyrillic`. Тёмной темы нет (D-3). Дефолтные scaffold-страница/Geist заменены.
+- **QA-evidence формат** задан самостоятельно (в спеках жёсткой схемы нет): шаблон + обязательные поля build/seed/version (`plans/qa-evidence/TEMPLATE.md`).
 
 ## Итог фазы (Шаг 4.2)
 _(self-audit по AC + Verification + Impact Analysis + выбор ветви А/Б/В — заполняется при закрытии)_
