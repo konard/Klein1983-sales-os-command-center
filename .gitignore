@@ -1,0 +1,85 @@
+# Канал 1 (код) — это локальная копия проекта на жёстком диске, НЕ Яндекс.Диск.
+# Здесь git ИНИЦИАЛИЗИРОВАН: эта папка = дом кода Канала 1.
+# Раскладка Б (решение владельца 2026-06-04): git версионирует ТОЛЬКО код +
+# рабочие артефакты (.claude, plans, CLAUDE.md, AGENTS.md). Локальная копия
+# спек-пакета (зеркало Канала 2, канон на Я.Диске) НЕ трекается — см. блок ниже.
+
+# --- Канал 3 — секреты, никуда не уходят ---
+.env
+.env.*
+!.env.example
+*.key
+secrets/
+
+# --- Зависимости / сборка ---
+node_modules/
+.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+next-env.d.ts
+coverage/
+.turbo/
+.vercel
+*.pem
+
+# --- Debug logs ---
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# --- Playwright ---
+/test-results/
+/playwright-report/
+/blob-report/
+/.playwright/
+
+# --- Локальная БД (SQLite, Канал 1 dev) ---
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+/data/*.db*
+
+# --- Системный мусор и IDE ---
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# --- Раскладка Б: зеркало Канала 2 (спек-пакет, канон на Я.Диске) — НЕ трекать ---
+# Канон этих документов живёт в Obsidian-vault на Я.Диске (Канал 2). Здесь они —
+# read-only зеркало для контекста; версионируются ТАМ, не в код-репозитории.
+/business/
+/App/
+/bad-fit-client-criteria.md
+/client-language-library.md
+/client-print-pack.md
+/deal-risk-scoring.md
+/follow-up-rules.md
+/loss-map.md
+/manual-chaos-map.md
+/objection-library.md
+/offer-and-icp-catalog.md
+/pain-discovery-workflow.md
+/post-discovery-proposal-template.md
+/product-and-positioning-guide.md
+/proposal-template.md
+/sales-call-review.md
+/sales-compensation-motivation.md
+/sales-enablement-kit.md
+/sales-principles.md
+/sales-process-playbook.md
+/sales-training-program.md
+/sales-training-simulator.md
+# Трекаются (НЕ игнорируются): CLAUDE.md, AGENTS.md, README.md, plans/, .claude/, src/, код.
