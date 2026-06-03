@@ -11,7 +11,7 @@
 
 ## Acceptance criteria
 Фаза закрыта, когда выполнены ВСЕ условия:
-- [ ] **AC0.** Репозиторий Канал 1 поднят: git + scaffold + CI + перенос `.claude/settings`; в `S0-DEC-001` зафиксированы validation-стек (Zod) и test-runner. _Проверка:_ репо собирается, CI зелёный.
+- [x] **AC0.** Репозиторий Канал 1 поднят: git + scaffold + CI + перенос `.claude/settings`; в `S0-DEC-001` зафиксированы validation-стек (Zod) и test-runner. _Проверка:_ репо собирается, CI зелёный. ✅ _Доказательство: коммит dd28eb8 (31 файл); `package.json:18` (zod), `:23` (vitest); `.github/workflows/ci.yml:1`; тулчейн lint/typecheck/test/build зелёный локально (GH Actions-прогон — после первого push в remote, команды идентичны)._
 - [ ] **AC1.** App грузится локально (`npm run dev`); первый экран — нейтральный **editorial-shell по `Design System Tokens v1`** (белый/золото/serif/hairline), без landing/hero/AI-magic. Конкретный role-зависимый вход НЕ кодируется (это Sprint 1). _Проверка:_ `QA-SHELL-001`.
 - [ ] **AC2.** SQLite + миграции + идемпотентный seed: двойной прогон без дублей; `seed_runs` пишет name/version/status; **fixture-ID совпадают с manifest**; seed покрывает **training/readiness fixtures** и данные блоков «Сводки дня»/«Сделок, требующих внимания». _Проверка:_ `QA-SEED-001`.
 - [ ] **AC3.** Раздельные route- и entity-guards (архитектурно отделены); negative-фикстура: чужой sales не видит приватную сделку. _(Delivery/handoff-ограничение перенесено в спринт, где появляется handoff-схема — в Sprint 0 её нет.)_ _Проверка:_ `QA-SEC-001`, `QA-SEC-004` (в части ownership).
@@ -20,7 +20,7 @@
 - [ ] **AC6.** AIOutputEnvelope-валидатор: malformed → `validation_failed`; AIActionLog пишет redacted source_context/risk/missing/confidence. **Схема envelope помечена provisional** — выводится из ожидаемого ответа реального провайдера, не из удобства стуба. _Проверка:_ `QA-AI-001/002`, `QA-RB-006`, Golden 21.1..21.3.
 - [ ] **AC7.** Deterministic eval-harness **загружает фикстуру, валидирует свойства envelope, пишет pass/fail** на засидированном подмножестве. _(Полный deterministic-адаптер с зелёными `AIG-NEG-001..006` — отдельный тикет с зависимостью от Phase 4 envelope-схемы; в Sprint 0 не требуется.)_ _Проверка:_ `AIG-EVAL-001/002`.
 - [ ] **AC8.** QA-evidence template применён к `QA-SEED-001`, `QA-SEC-001/003`, `QA-AUDIT-004`, `QA-AN-005`; собран **demo-readout пакет** (evidence-таблица + запись прогона smoke) для нетехнического стейкхолдера. _Проверка:_ наличие пакета.
-- [ ] **AC9.** M0 critical decisions записаны: 5 закрытых + отложенные с owner/date (AI-провайдер, auth-stub); envelope/provider помечены provisional. _Проверка:_ `S0-DEC-001` лог.
+- [x] **AC9.** M0 critical decisions записаны: 5 закрытых + отложенные с owner/date (AI-провайдер, auth-stub); envelope/provider помечены provisional. _Проверка:_ `S0-DEC-001` лог. ✅ _Доказательство: `S0-DEC-001-build-kickoff.md` §2 (D-010..014 — 5 узлов), §4 (D-020 AI-провайдер, D-021 auth-stub, D-022 envelope provisional — owner/триггер)._
 - [ ] **AC10.** Approval lifecycle на уровне данных **различает категории аппрува** (price/timeline/scope vs library) и отражает **privacy-флаг raw-storage = off по умолчанию** (узлы 4,5); request/decide/revoke + value snapshot + audit. _Проверка:_ `QA-MGR-003`, `QA-PROP-008`.
 
 **QA-RB в scope Sprint 0:** напрямую закрывается `QA-RB-006` (redaction/privacy). `QA-RB-001/005/008` — частично (фундамент guard/no-silent-overwrite/no-external-send готовится, полная проверка — в Sprint 1 deal-core). `QA-RB-002/003/004/007` (proposal/follow-up/bad-fit) — **вне Sprint 0** (зависят от модулей позже). Это зафиксировано, не пропущено.
@@ -37,10 +37,10 @@
 
 ## Фазы
 
-### Фаза 0: Репозиторий и решения
-- [ ] Поднять репозиторий Канал 1 (git + scaffold + CI + перенос `.claude/settings`).
-- [ ] `S0-DEC-001` — kickoff decision log (ORM/миграции, validation-стек Zod, test-runner, пилот, аппруверы, экспорт, raw-транскрипты, AI-провайдер; отложенные — owner/date).
-- [ ] `S0-DEC-002` — dependency board / issue tracker.
+### Фаза 0: Репозиторий и решения ✅ (2026-06-04, коммит dd28eb8)
+- [x] Поднять репозиторий Канал 1 (git + scaffold + CI + перенос `.claude/settings`). _Done: git init main; Next 16/TS/Tailwind в `src/app`; CI lint→typecheck→test→build; `.claude` сохранён + добавлен в eslint-ignores._
+- [x] `S0-DEC-001` — kickoff decision log (ORM/миграции, validation-стек Zod, test-runner, пилот, аппруверы, экспорт, raw-транскрипты, AI-провайдер; отложенные — owner/date). _Done: `plans/decisions/S0-DEC-001-build-kickoff.md`._
+- [x] `S0-DEC-002` — dependency board / issue tracker. _Done: `plans/decisions/S0-DEC-002-dependency-board.md`._
 
 ### Фаза 1: Каркас
 - [ ] `S0-FND-001` — scaffold Next.js/TS, editorial-shell placeholder по Design Tokens (без landing).
@@ -131,6 +131,15 @@ _«Критично» без действия — нет. План готов к
 
 ## Корректировки
 _(сюда пишутся отклонения от плана по ходу)_
+
+**Фаза 0 (2026-06-04):**
+- **Раскладка репозитория = Б** (решение владельца): git в корне; app в `src/app`; зеркало спек-пакета (`business/`, `App/`, `sales-*.md`) в `.gitignore`. Зафиксировано как `S0-DEC-001` D-001. _Причина: коллизия `App/`↔`app/` на case-insensitive APFS + чистота 3-канальной модели._
+- **Next.js = 16.2.7** (не 15): `latest` дал 16; есть breaking changes (App Router, кэш). Предупреждение в README + scaffold-блок `nextjs-agent-rules`. Перед кодом в Ф1+ читать `node_modules/next/dist/docs/`.
+- **Playwright отложен до Sprint 1** (в Sprint 0 нет UI для E2E); test runner Sprint 0 = только Vitest. `S0-DEC-001` D-004.
+- **Drizzle/better-sqlite3 не ставились в Ф0** — внедряются в Ф2 (`S0-FND-002`), чтобы не тянуть нативные сборки в baseline CI. `S0-DEC-001` D-005.
+- **Инфра-подмиграция оформлена как `S0-FND-002a`** на доске (`S0-DEC-002`) — отдельно до доменной схемы (pre-mortem P11).
+- **Dev-only advisory** `esbuild≤0.24.2` (vite→vitest) — принят временно, триггер пересмотра = `S0-QA-001`. `S0-DEC-001` §5.
+- **Коммит не запушен** — remote Канала 1 ещё не заведён; CI-прогон в GH Actions — после первого push. Команды CI идентичны локально пройденным.
 
 ## Итог фазы (Шаг 4.2)
 _(self-audit по AC + Verification + Impact Analysis + выбор ветви А/Б/В — заполняется при закрытии)_
