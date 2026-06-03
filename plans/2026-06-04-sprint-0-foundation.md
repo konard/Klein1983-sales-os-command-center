@@ -14,7 +14,7 @@
 - [x] **AC0.** Репозиторий Канал 1 поднят: git + scaffold + CI + перенос `.claude/settings`; в `S0-DEC-001` зафиксированы validation-стек (Zod) и test-runner. _Проверка:_ репо собирается, CI зелёный. ✅ _Доказательство: коммит dd28eb8 (31 файл); `package.json:18` (zod), `:23` (vitest); `.github/workflows/ci.yml:1`; тулчейн lint/typecheck/test/build зелёный локально (GH Actions-прогон — после первого push в remote, команды идентичны)._
 - [x] **AC1.** App грузится локально (`npm run dev`); первый экран — нейтральный **editorial-shell по `Design System Tokens v1`** (белый/золото/serif/hairline), без landing/hero/AI-magic. Конкретный role-зависимый вход НЕ кодируется (это Sprint 1). _Проверка:_ `QA-SHELL-001`. ✅ _Доказательство: `plans/qa-evidence/QA-SHELL-001.md` (build 4cf1443: dev `/`→200 serif H1, `/nonexistent`→404, build `Route (app) /`, vitest 5/5); `deal-os/src/app/page.tsx`, `globals.css` (токены @theme), `layout.tsx:5-17` (serif+sans кириллица, lang=ru)._
 - [x] **AC2.** SQLite + миграции + идемпотентный seed: двойной прогон без дублей; `seed_runs` пишет name/version/status; **fixture-ID совпадают с manifest**; seed покрывает **training/readiness fixtures** и данные блоков «Сводки дня»/«Сделок, требующих внимания». _Проверка:_ `QA-SEED-001`. ✅ _Доказательство: `deal-os/tests/qa-seed-001.test.ts` (6/6: idempotent run1 succeeded/run2 skipped, seed_runs name/version/status, manifest-parity, Today-блоки, safety); seed-логика `deal-os/src/seed/seed.ts:96` (assertManifestParity), `:131` (onConflictDoNothing), `:142` (seed_runs); WAL+busy_timeout одно соединение `deal-os/src/db/client.ts:33-35,:62-71`; миграции `deal-os/drizzle/0000_infra_submigration.sql` (4 инфра-таблицы) → `0001_domain_v0.sql` (19 доменных). Прогон: seed#1 inserted=31 / seed#2 inserted=0._
-- [ ] **AC3.** Раздельные route- и entity-guards (архитектурно отделены); negative-фикстура: чужой sales не видит приватную сделку. _(Delivery/handoff-ограничение перенесено в спринт, где появляется handoff-схема — в Sprint 0 её нет.)_ _Проверка:_ `QA-SEC-001`, `QA-SEC-004` (в части ownership).
+- [x] **AC3.** Раздельные route- и entity-guards (архитектурно отделены); negative-фикстура: чужой sales не видит приватную сделку. _(Delivery/handoff-ограничение перенесено в спринт, где появляется handoff-схема — в Sprint 0 её нет.)_ _Проверка:_ `QA-SEC-001`, `QA-SEC-004` (в части ownership). ✅ _Доказательство: РАЗДЕЛЬНЫЕ модули `deal-os/src/auth/route-guard.ts` (route-level, не знает о владельце) и `deal-os/src/auth/entity-guard.ts:38` (`canViewDeal` по ownership); negative-фикстура — `deal-os/tests/qa-sec-001.test.ts` (6/6: `canViewDeal(other, deal_good_discovery_day0)===false`, владелец/head/admin===true, delivery/content===false; отдельный кейс «открытый /deals ≠ доступ к чужой сделке»). Delivery→false т.к. handoff-схемы нет (`entity-guard.ts:43`). /api/me end-to-end: user_head→manager:true, user_sales_owner→manager:false, без заголовка→401._
 - [ ] **AC4.** Redaction/hash helper редактирует засидированный набор негативов до логов, **включая русские PII-форматы (+7 телефоны, кириллица)**, email, токены, длинные raw-блоки; unit-тесты зелёные. _Проверка:_ `QA-RB-006`, `QA-SEC-002/003`.
 - [ ] **AC5.** Порядок записи **validate → redact → transaction → log**; central write helper пишет AuditLog + AnalyticsEvent только после валидной транзакции; тест подтверждает отсутствие raw PII в AuditLog. SQLite настроен (WAL + busy_timeout, одно соединение) + тест конкурентной записи. _Проверка:_ `QA-AUDIT-004`, `QA-AN-005`.
 - [ ] **AC6.** AIOutputEnvelope-валидатор: malformed → `validation_failed`; AIActionLog пишет redacted source_context/risk/missing/confidence. **Схема envelope помечена provisional** — выводится из ожидаемого ответа реального провайдера, не из удобства стуба. _Проверка:_ `QA-AI-001/002`, `QA-RB-006`, Golden 21.1..21.3.
@@ -52,9 +52,9 @@
 - [x] `S0-FND-003` — доменная schema v0 (users, deals, contacts, discovery_notes, call_reviews, manual_chaos_rows, loss_rows, risk_scores, approvals + training/readiness fixtures-таблицы). _Done: `deal-os/src/db/schema/{infra,domain,training}.ts` (23 таблицы); deals покрывает поля блоков Today (§15.2)._
 - [x] `S0-FND-004` — идемпотентный seed runner + `seed_runs` версия + сверка fixture-ID с manifest. _Done: `deal-os/src/seed/{seed,fixtures}.ts`; manifest вендорен в `src/seed/seed-fixture-manifest.v1.json`; двойной прогон без дублей._
 
-### Фаза 3: Доступ и роли
-- [ ] `S0-FND-005` — users/roles + `/api/me`.
-- [ ] `S0-FND-006` — раздельные route/entity-guards + negative ownership-фикстура.
+### Фаза 3: Доступ и роли ✅ (2026-06-04)
+- [x] `S0-FND-005` — users/roles + `/api/me`. _Done: auth-stub `deal-os/src/auth/current-user.ts` (header x-deal-os-user-id > env DEAL_OS_USER_ID, D-021); роли `roles.ts` (§5); роут `deal-os/src/app/api/me/route.ts` (nodejs/force-dynamic) → user + routePermissions; `next.config.ts` serverExternalPackages better-sqlite3._
+- [x] `S0-FND-006` — раздельные route/entity-guards + negative ownership-фикстура. _Done: `route-guard.ts` (route-level, матрица §5/§6) и `entity-guard.ts` (ownership) — независимые модули; negative-фикстура в QA-SEC-001._
 
 ### Фаза 4: Безопасность и запись
 - [ ] `S0-FND-007` — privacy-классы, redaction (вкл. RU-PII), hash helper + unit-тесты. **Интерфейс redaction замораживается контрактом ДО распараллеливания** (pre-mortem P2).
@@ -154,6 +154,13 @@ _(сюда пишутся отклонения от плана по ходу)_
 - **FK-политика:** инфра-логи НЕ ссылаются FK на домен (actor/user/deal — TEXT-ссылки): лог должен переживать удаление сущности и не блокировать запись аудита. Внутри доменного графа FK включены (`foreign_keys=ON`).
 - **better-sqlite3 в CI:** нативный модуль; `npm ci` пересобирает под ubuntu (D-023). Локально сборка прошла (sqlite 3.53.1). Полный GH Actions-прогон — после первого push.
 
+**Фаза 3 (2026-06-04):**
+- **Auth-stub = выбор пользователя заголовком/env** (`x-deal-os-user-id` > `DEAL_OS_USER_ID`), без сессии/пароля — internal-first (D-021). Продакшн-auth — отдельное решение к M8.
+- **Раздельность guard'ов оформлена как два независимых модуля** (`route-guard.ts` без знания о владельце; `entity-guard.ts` без знания о маршрутах) — буквальная реализация AC3, проверяется отдельным тест-кейсом «открытый /deals ≠ доступ к чужой сделке».
+- **Delivery в Sprint 0 не видит ни одной сделки на entity-level** — потому что handoff-схемы ещё нет (delivery видит только handoff-approved). Это не дыра, а следствие переноса handoff из Sprint 0 (зафиксировано в AC3). Появится в спринте с handoff.
+- **`serverExternalPackages: ['better-sqlite3']`** в `next.config.ts` — иначе Next бандлит нативный `.node` в роут `/api/me` и падает. Подтверждено end-to-end smoke (prod `next start` + curl).
+- **Entity-guard покрывает только `deals`** (единственная owned-сущность с приватностью в Sprint 0). Логи/аппрувы/библиотека — позже, со своими модулями.
+
 ## Итог фазы (Шаг 4.2)
 
 **Self-audit AC2 — ✅ ЗАКРЫТ.**
@@ -170,3 +177,20 @@ _(сюда пишутся отклонения от плана по ходу)_
 4. _Долг/хвосты._ `loss_rows`/`call_reviews` созданы, но без фикстур (наполнятся в Ф4+). Вендорная копия манифеста требует ручной синхронизации при изменении канона (зафиксировано в Корректировках). esbuild-advisory (dev-only) без изменений. Ничего из этого не блокирует AC2.
 
 **Ветвь исхода:** **А** на уровне фазы (AC2 ✅, smoke-данные зелёные) → переход к Ф3 (доступ и роли). Сводный exit-gate Sprint 0 — после Ф6.
+
+---
+
+**Self-audit AC3 — ✅ ЗАКРЫТ.**
+
+**Verification (3 шага):**
+1. _Команды собираются/выполняются._ Тулчейн зелёный: **test 17/17** (QA-SHELL 5 + QA-SEED 6 + QA-SEC 6), typecheck ✅, lint ✅, build ✅ (роут `/api/me` = ƒ dynamic). End-to-end smoke `/api/me` (prod `next start` + curl): user_head→ok/manager:true; user_sales_owner→ok/manager:false; без заголовка→401 `no_current_user`.
+2. _Соответствие требованию AC3._ Два под-условия: (a) route- и entity-guards **архитектурно отделены** — реализованы как независимые модули `route-guard.ts` (знает роли/маршруты, НЕ владельца) и `entity-guard.ts` (знает владельца, НЕ маршруты); отдельный тест-кейс доказывает «открытый /deals ∧ ¬доступ к чужой сделке». (b) **negative-фикстура** — `canViewDeal(user_sales_other, deal_good_discovery_day0)===false`.
+3. _Доказательство file:line._ см. строку AC3 выше (route-guard.ts, entity-guard.ts:38/43, qa-sec-001.test.ts, api/me/route.ts).
+
+**Impact Analysis (4 проверки):**
+1. _Регрессии._ Нет: новые файлы в `src/auth/`, `src/app/api/me/`, `next.config.ts` (добавлен external-пакет). Ф1/Ф2 не тронуты — test 5+6 по-прежнему зелёные; build `/` и `/_not-found` те же + добавлен `/api/me`.
+2. _Связность с планом._ Закрыт ровно AC3 (QA-SEC-001 + QA-SEC-004 ownership). Pre-mortem P3 (гарды без negative-фикстур «зелёные, но дырявые») снят — фикстура обязательна и присутствует. Non-goals целы: нет UI входа (role-вход — Sprint 1), нет продакшн-auth, нет внешних отправок.
+3. _Безопасность/приватность._ Entity-guard по умолчанию закрыт (delivery/content → false; неизвестная роль невозможна — `isRole` валидирует). Отказ на entity-level = 404 (не раскрываем существование чужой сделки). `/api/me` без пользователя → 401, не 500. better-sqlite3 не попадает в клиентский бандл.
+4. _Долг/хвосты._ Entity-guard пока только для `deals`; route-matrix покрывает все §5 маршруты, но реальные экраны — позже (Sprint 1). Delivery-доступ активируется с handoff-схемой. Auth-stub → продакшн-auth к M8 (D-021). Ничего из этого не нарушает AC3.
+
+**Ветвь исхода:** **А** на уровне фазы (AC3 ✅) → переход к Ф4 (безопасность и запись: redaction + central write helper). Сводный exit-gate Sprint 0 — после Ф6.
