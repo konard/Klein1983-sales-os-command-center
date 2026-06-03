@@ -24,7 +24,7 @@
 | Ф2 Данные и seed | S0-FND-002 (+infra-submigration), S0-FND-003, S0-FND-004 | AC2 | ✅ 2026-06-04 (Drizzle+SQLite; миграции 0000 инфра→0001 домен; seed идемпотентен, QA-SEED-001 6/6) |
 | Ф3 Доступ и роли | S0-FND-005, S0-FND-006 | AC3 | ✅ 2026-06-04 (auth-stub + /api/me; раздельные route/entity-guards; negative ownership; QA-SEC-001 6/6) |
 | Ф4 Безопасность и запись | S0-FND-007, S0-FND-008 | AC4, AC5 | ✅ 2026-06-04 (redaction-контракт заморожен + RU-PII; central write helper validate→redact→tx→log; QA-RB-006 13/13, QA-AUDIT-004 6/6; test 36/36) |
-| Ф5 Approval + AI-конверт + eval | S0-FND-009, S0-FND-010, S0-QA-002 | AC6, AC7, AC10 | ⬜ |
+| Ф5 Approval + AI-конверт + eval | S0-FND-009, S0-FND-010, S0-QA-002 | AC6, AC7, AC10 | ✅ 2026-06-04 (approval-lifecycle категории+reviewer-routing+raw-off+snapshot; envelope-валидатор provisional→validation_failed; AIActionLog redacted; eval-harness load→validate→pass/fail; QA-AI-001 6/6, AIG-EVAL-001 5/5, QA-MGR-003 6/6; test 53/53) |
 | Ф6 Smoke и предъявление | S0-QA-003, demo-readout | AC8 + сводный gate | ⬜ |
 
 > Правило середины-провала (на любой фазе): застрял в таймбоксе → закоммить рабочее, заглуши зависящий контракт, явно выбери ветвь А/Б/В из плана §«Ветви исхода». Контекст держать 40-60%.
