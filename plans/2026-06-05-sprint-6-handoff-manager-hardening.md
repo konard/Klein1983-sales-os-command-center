@@ -103,10 +103,10 @@
 - [x] `S6-HARD-004` — deploy/backup doc: режим локального запуска + простая политика бэкапа SQLite (копия файла + восстановление) — `deal-os/README` (Roadmap §16.4, D-043).
 - _Зависит:_ AuditLog/AIActionLog/redaction, app-shell/unsaved-state паттерны. _Gate:_ REQ-SEC-006, REQ-SHELL-005, QA-AUDIT-006, QA-SHELL-005 — AC9–AC12 ✅.
 
-### Ф4: Сквозной прогон + a11y + RC-readout — M7 close + R4 (RC)
-- [ ] `S6-QA-001` — M7 E2E от ЧИСТОГО reset (`db:reset`→`db:seed`): (a) Handoff выигранной сделки → Delivery review (Delivery видит только approved handoff, помечает проблему качества → coaching task) (QA-FLOW-008); (b) недельный обзор менеджера — все метрики со ссылкой на действие, non-surveillance кадрирование (QA-FLOW-011). Собрать RC-readout «продукт готов к пилоту» + evidence (QA-evidence template).
-- [ ] `S6-QA-002` — a11y/визуальный smoke новых/изменённых поверхностей (Handoff Builder, Manager Desk, log UI, error/retry, unsaved-warning); keyboard-путь; структурно подтвердить наследуемые non-waivable (нет внешней отправки — весь `src`; redaction в log UI; граница Delivery). Полный self-audit Sprint 6.
-- _Зависит:_ Ф1–Ф3. _Gate:_ Roadmap §6.2 (M7 exit-gate), §11 non-waivable; QA-RB-001..008; accessibility (R-023); RC-readout — AC13–AC15.
+### Ф4: Сквозной прогон + a11y + RC-readout — M7 close + R4 (RC) — ✅ ЗАКРЫТА (2026-06-05)
+- [x] `S6-QA-001` — M7 E2E от ЧИСТОГО reset (`db:reset`→`db:seed` в тесте): (a) Handoff выигранной сделки → Delivery review → quality flag → coaching (QA-FLOW-008); (b) недельный обзор менеджера — метрика→действие, non-surveillance (QA-FLOW-011). RC-readout + evidence собраны (`plans/qa-evidence/`).
+- [x] `S6-QA-002` — a11y/визуальный smoke новых/изменённых поверхностей (журнал, error/retry, unsaved-warning, Manager Desk) + пустые состояния + keyboard; наследуемые non-waivable подтверждены структурно (нет внешней отправки — весь `src`; redaction в log UI; граница Delivery; eval при OFF).
+- _Зависит:_ Ф1–Ф3. _Gate:_ Roadmap §6.2 (M7 exit-gate), §11 non-waivable; QA-RB-001..008; accessibility (R-023); RC-readout — AC13–AC15 ✅.
 
 ## Режим исполнения (Шаг 4.0)
 **Линейно по зависимостям, продуктовое ядро первым.** Ф1 (Handoff + серверная Delivery-граница) идёт ПЕРВОЙ — это главная продуктовая ценность R4 и ключевой security-инвариант M7 (граница Delivery). Ф2 (Manager Desk) ПОСЛЕ Ф1 (недельный обзор включает «качество передач» и coaching task из Ф1). Ф3 (упрочнение) — после Ф1/Ф2 (log UI отражает новые audit-записи). Ф4 — после всех. **Таймбокс на фазу** + правило середины-провала. **Точки безопасной остановки:** граница Ф1 (ветвь В — безопасная передача в Delivery готова) и граница Ф2 (ветвь Б — Handoff + Manager Desk готовы, упрочнение/E2E добирается). Контекст держать 40–60%.
@@ -215,4 +215,29 @@ _Заполняется при закрытии каждой фазы: self-audi
 **Impact Analysis (4):** (1) регрессия — прежние 537 тестов зелёные, правок в них нет (Ф3 — дополнение + точечная интеграция unsaved-recovery в существующий Handoff-редактор и retry в форму коуч-задачи); (2) side effects — новый модуль `audit/*` (модель/сервис/вью) + страница `/audit` + `/api/audit`; новые shell-примитивы (unsaved-recovery, error-retry) + 3 маршрутных `error.tsx`; 4 тест-файла; README дополнен; новых таблиц/миграций НЕТ (читатель поверх существующих `audit_logs`/`ai_action_logs`); redaction/AuditLog/AIActionLog/app-shell НЕ переписаны; (3) think-ahead — `/audit` + redaction-проекция = вход в Ф4 (структурное подтверждение «redaction в log UI»); error/unsaved-поверхности — вход a11y-smoke Ф4; (4) совместимость — журнал только читает; маршрут `audit` уже в `ROUTE_ACCESS`; объём режется и route-guard'ом (delivery → notFound), и сервисом (scope none).
 
 **Граница (осознанная):** unsaved-recovery вшит в канонический много-польный редактор (Handoff); примитив переиспользуем и готов к подключению в chaos/loss/risk-формы и Document Studio (`proposals/:id/studio` — маршрут-заглушка, редактор ещё не построен), но туда пока не вшит — это честная граница, не пропуск. Браузерный клик-E2E восстановления/ошибки — S7 (D-042); Ф3 покрыта модель/сервис/SSR-тестами.
-### Ф4 — Сквозной прогон + a11y + RC-readout · `S6-QA-001/002` · ⬜ не начата
+### Ф4 — Сквозной прогон + a11y + RC-readout · `S6-QA-001/002` · ✅ ЗАКРЫТА (2026-06-05)
+**Тулчейн (от чистого reset):** typecheck ✅ · lint ✅ · test **577/577** (75 файлов; +2 файла/+16 тестов) · build ✅ · `npm run eval` **56/56** при OFF ✅ · seed-smoke ✅ (inserted=84, идемпотентно). Прежние 561 тест зелёные без правок.
+
+**Статус AC:**
+- **AC13 ✅** — M7 E2E от ЧИСТОГО reset (QA-FLOW-008/011): (a) `loadDeliveryHandoffView` → Delivery видит approved handoff (без coaching/ai-logs), `flagHandoffQuality` → coaching task владельцу + `handoff_quality_flagged`, негатив `listCoachingTasks(delivery)`→EntityAccessError, draft → permission-limited; (b) `buildManagerReview(head)` — все метрики со ссылкой, `reviewFramingIssues=[]`, sales не accessible [tests/s6-qa-001-e2e.test.ts](../deal-os/tests/s6-qa-001-e2e.test.ts). RC-readout + evidence: [RC-READOUT-sprint-6-M7.md](qa-evidence/RC-READOUT-sprint-6-M7.md), [QA-FLOW-008-S6.md](qa-evidence/QA-FLOW-008-S6.md), [QA-FLOW-011.md](qa-evidence/QA-FLOW-011.md), [QA-AUDIT-006.md](qa-evidence/QA-AUDIT-006.md), [QA-SHELL-005.md](qa-evidence/QA-SHELL-005.md). _Проверка: QA-FLOW-008, QA-FLOW-011._
+- **AC14 ✅** — a11y/визуальный smoke (R-023): журнал/error-retry/unsaved-banner/Manager Desk — состояния (permission-limited/empty), `aria-labelledby`/`role`, keyboard (нативные `<button>`), без landing/hero-дрейфа; включая пустые состояния [tests/s6-qa-002-a11y.test.tsx](../deal-os/tests/s6-qa-002-a11y.test.tsx). _Проверка: R-023, accessibility._
+- **AC15 ✅** — M7 exit-gate: весь тулчейн зелёный; eval при OFF 56/56; наследуемые non-waivable держатся — нет внешней отправки ([tests/qa-no-external-send.test.ts](../deal-os/tests/qa-no-external-send.test.ts) 4 ✓, весь src), redaction в log UI (s6-audit-log/ui), **граница Delivery** ([tests/s6-delivery-boundary.test.ts](../deal-os/tests/s6-delivery-boundary.test.ts) 9 ✓ + негатив в E2E), нет авто-одобрения/тихой перезаписи (commitWrite). _Проверка: Roadmap §6.2/§11, QA-RB-001..008._
+
+**Verification (3 шага):** (1) ошибок нет — typecheck/lint/build/test/eval зелёные от чистого reset; (2) гарантии реальны — E2E прогоняет передачу в Delivery с негативным тестом границы и созданием coaching task; a11y-smoke ловит дрейф/сырьё; eval независим от провайдера при OFF; (3) без регресса — прежние 561 тест без правок, наследуемые non-waivable подтверждены отдельными прогонами.
+
+**Impact Analysis (4):** (1) регрессия — 0 правок в существующих тестах (Ф4 — только новые E2E/a11y тест-файлы + evidence + план); (2) side effects — 2 тест-файла + 5 evidence-файлов (`plans/qa-evidence/`); кода приложения Ф4 не добавляет (проверочная фаза); (3) think-ahead — RC-readout фиксирует переносы в S7 (Playwright, backup drill, Document Studio); (4) совместимость — exit-gate подтверждён на полном дереве, R4 объявлен только на ветви А.
+
+**Граница (осознанная):** браузерный клик-E2E — S7 (D-042); реальный деплой/backup-restore drill — S7 (D-043). Ф4 — сервисный/компонентный уровень + структурное подтверждение non-waivable.
+
+## Итог Sprint 6 / M7 (Шаг 4.2 — сводно) · ✅ ЗАКРЫТ — R4 (RC) достигнут
+**Ветвь исхода: А — полная активация.** Все AC1–AC15 ✅ (Ф1 AC1–4, Ф2 AC5–8, Ф3 AC9–12, Ф4 AC13–15).
+
+**Тулчейн на момент закрытия (от чистого reset):** typecheck ✅ · lint ✅ · test **577/577** (75 файлов) · build ✅ · `npm run eval` **56/56** при флаге OFF ✅ · seed-smoke ✅ (inserted=84, идемпотентно). Прирост Sprint 6: +54 теста (523→577 от старта Ф1; +40 от старта Ф3) без правок в прежних.
+
+**Три инварианта M7 — держатся:** (1) граница Delivery серверная + негативный тест; (2) Manager Desk метрика→действие, нет surveillance; (3) упрочнение не ослабляет приватность (redaction в log UI, восстановление без тихой записи). **Наследуемые non-waivable** (нет внешней отправки, нет авто-одобрения, redaction, eval-гейт при OFF) — зелёные.
+
+**Что закрыто:** Handoff Builder + completeness-гейт + серверная Delivery-граница + quality-flag→coaching · облегчённый Manager Desk (недельный обзор, coaching из источника, non-surveillance) · журнал аудита/ИИ (отредактирован, permission-filtered) · unsaved-recovery · error/retry · deploy/backup doc · M7 E2E + a11y + RC-readout.
+
+**Перенесено в S7 (осознанно):** браузерный Playwright-E2E (D-042) · реальный деплой + backup-restore drill (D-043) · Document Studio + подключение unsaved-recovery туда · глубокая качество-проверка содержимого Handoff (M8, R-014) · полный коучинг-цикл сверх Must-lite.
+
+**Решение:** M7 закрыт, **R4 (release candidate) достигнут — продукт готов к внутреннему пилоту.** Дальше — Sprint 7 (M8): полная regression + pilot launch + Playwright-E2E + backup-restore drill + Should-полировка.
