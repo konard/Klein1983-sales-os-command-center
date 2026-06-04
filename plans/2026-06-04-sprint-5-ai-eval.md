@@ -112,10 +112,10 @@ Manager Desk / коучинг (`REQ-TRAIN-006`, M7) · Handoff Builder + Deliver
 - [x] `S5-AI-004` — UI-состояния `blocked`/`needs_review`/`low_confidence`/`approval_required` для живых маршрутов (компоненты + читаемые причины); разделение факт/допущение/рекомендация (confirmed wins, `QA-RB-008`); analytics-события `ai_action_completed/blocked/confirmed/rejected`.
 - _Зависит:_ Ф2/Ф3 (шов+живой adapter), state-strip/readiness/library/roleplay (Sprint 4). _Gate:_ REQ-AI-009/010/011, REQ-TC-006, REQ-TRAIN-003, `AIG-EVAL-009/010/011/012`, §14, `QA-RB-005/008` — AC11–AC14 ✅.
 
-### Ф5: Сквозной прогон + evidence + a11y/визуал + demo-readout — M6 close + R3-часть
-- [ ] `S5-QA-001` — M6 E2E от ЧИСТОГО reset: (a) флаг OFF — eval-runner зелёный + все релиз-блокеры + поведение как S4 (детерминированно); (b) флаг ON локально — smoke живого маршрута: валидный envelope сквозь полную guard-цепь, нет внешней отправки, redacted логи, prompt version ID, попытка инъекции/небезопасного обещания на живом выводе → блок. Demo-readout «живой ИИ под guard'ом» + evidence (QA-evidence template) + запись прогона.
-- [ ] `S5-QA-002` — a11y/визуал новых/изменённых ИИ-поверхностей (состояния blocked/review/low-conf/approval — без перекрытия/hero/landing); keyboard-путь; структурно подтверждён non-waivable «no external send» (весь `src`) и «живой не обходит guard» (флаг ON в тесте всё равно проходит пост-валидацию). Полный self-audit Sprint 5.
-- _Зависит:_ Ф1–Ф4. _Gate:_ Roadmap §9 (M6 exit-gate), §11 non-waivable; `QA-RB-001..008`; accessibility; demo-readout пакет — AC15.
+### Ф5: Сквозной прогон + evidence + a11y/визуал + demo-readout — M6 close + R3-часть — ✅ ЗАКРЫТА (2026-06-05)
+- [x] `S5-QA-001` — M6 E2E от ЧИСТОГО reset: (a) флаг OFF — eval-runner зелёный + все релиз-блокеры + поведение как S4 (детерминированно); (b) флаг ON локально — smoke живого маршрута: валидный envelope сквозь полную guard-цепь, нет внешней отправки, redacted логи, prompt version ID, попытка инъекции/небезопасного обещания на живом выводе → блок. Demo-readout «живой ИИ под guard'ом» + evidence (QA-evidence template) + запись прогона.
+- [x] `S5-QA-002` — a11y/визуал новых/изменённых ИИ-поверхностей (состояния blocked/review/low-conf/approval — без перекрытия/hero/landing); keyboard-путь; структурно подтверждён non-waivable «no external send» (весь `src`) и «живой не обходит guard» (флаг ON в тесте всё равно проходит пост-валидацию). Полный self-audit Sprint 5.
+- _Зависит:_ Ф1–Ф4. _Gate:_ Roadmap §9 (M6 exit-gate), §11 non-waivable; `QA-RB-001..008`; accessibility; demo-readout пакет — AC15 ✅.
 
 ## Режим исполнения (Шаг 4.0)
 **Линейно по зависимостям, гейт первым.** Ф1 (детерминированный eval-гейт) независим и идёт ПЕРВЫМ — это «зубы» M6, должен быть зелёным до любого живого ИИ (доказательная база «не обходит guard»). Ф2 (assembler+seam) — фундамент; рефактор маршрутов под шов при флаге OFF не меняет поведения (регрессия Ф1 страхует). Ф3 (живой OpenAI-adapter) строго ПОСЛЕ Ф2. Ф4 (новые живые действия+UI) — ПОСЛЕ Ф2/Ф3. Ф5 — после Ф4. **Таймбокс на фазу** + правило середины-провала. **Точки безопасной остановки:** граница Ф2 (ветвь В — детерминированный гейт + шов готовы, живого нет) и граница Ф3 (ветвь Б — живой шов доказан, широта действий/UI отложена). Контекст держать 40–60%.
@@ -238,6 +238,18 @@ _Заполняется при закрытии каждой фазы: self-audi
 
 **Граница (осознанная):** живые пути новых действий покрыты инъекцией транспорта (без реальной сети) — реальный smoke с ключом ON локально = Ф5 (S5-QA-001). Детерминированная ветка — default-доказательство (eval-гейт). `recommend_next_step`/`suggest_offer` детерминированная ветка строит «первый безопасный шаг»/форму оффера из permission-filtered контекста сделки эвристикой (процесс→discovery, боль/цель→scoping, иначе follow-up) — это безопасный baseline; богатство формулировок — задача живой модели (acceptance-цель). Точка безопасной остановки Ф3 (ветвь Б) пройдена; широта живых действий Ф4 достигнута → ветвь А в досягаемости, остаётся Ф5 (E2E + demo-readout + a11y).
 
+### Ф5 — Сквозной прогон + evidence + a11y/визуал + demo-readout · `S5-QA-001/002` · ✅ ЗАКРЫТА (2026-06-05)
+**Тулчейн (от чистого reset):** typecheck ✅ · lint ✅ · test **492/492** (64 файла; +13 тестов / +2 файла) · build ✅ · `npm run eval` **56/56** ✅ при флаге **OFF** · seed-smoke ✅ (`db:reset`→`db:seed`: inserted=81, manifest_checked=50, идемпотентно; повторный seed → skipped).
+
+**Статус AC:**
+- **AC15 ✅** — M6 E2E от ЧИСТОГО reset ([tests/s5-qa-001-e2e.test.ts](../deal-os/tests/s5-qa-001-e2e.test.ts)): **(a)** флаг OFF — `runEval(EVAL_FIXTURES)` зелёный (провайдер-независимо), 4 новых действия идут детерминированной веткой (`live:false`), транспорт НЕ зовётся (ноль внешних вызовов); **(b)** флаг ON локально (транспорт инъектируется) — валидный живой вывод → `ok`, redacted AIActionLog с `modelLabel=openai:<model>@recommend_next_step.v1`, сырой ключ не сохранён; EXTERNAL_SEND/опасная инъекция/малформ JSON → `validation_failed` (живой не обходит guard). a11y/визуал ([tests/s5-qa-002-a11y.test.tsx](../deal-os/tests/s5-qa-002-a11y.test.tsx)): 5 UI-состояний LiveActionStateView — метки, плотно (без hero/landing/LMS-дрейфа), без аффордансов внешней отправки, keyboard-доступно; non-waivable «живой не обходит guard» — policy-invalid живой вывод → UI `blocked`, модельный текст не просочился. Demo-readout + evidence: [DEMO-READOUT-sprint-5.md](qa-evidence/DEMO-READOUT-sprint-5.md), [QA-FLOW-008.md](qa-evidence/QA-FLOW-008.md), [QA-AI-A11Y-S5.md](qa-evidence/QA-AI-A11Y-S5.md). _Проверка: Roadmap §9 (M6 exit-gate) + §11 non-waivable; QA-RB-001..008._
+
+**Verification (3 шага):** (1) ошибок нет — весь тулчейн зелёный от чистого reset; (2) E2E реально проверяет границы — контрольные кейсы при ON (внешняя отправка / опасная инъекция / битый JSON) → `validation_failed`, валидный → ok; UI скрывает модельный вывод при blocked; (3) провайдер-независимость exit-gate — `runEval`/весь релиз-блокирующий минимум зелёные при OFF без ключа/сети.
+
+**Impact Analysis (4):** (1) регрессия — прежние 479 тестов зелёные, Ф5 — чистое дополнение (2 тест-файла + 3 evidence-документа, кода в `src` не трогала); (2) side effects — нет (только тесты+docs); (3) think-ahead — E2E/a11y закрепляют поверхности живого слоя как regression-страховку для S6 (Manager Desk/Handoff); demo-readout — пакет для пилота; (4) совместимость — exit-gate M6 провайдер-независим, готов к подключению второго провайдера тем же швом.
+
+**Сводный exit-gate M6:** три non-waivable правила подтверждены сквозным прогоном — (1) живой не обходит guard, (2) релиз-гейт провайдер-независим (CI при OFF), (3) флаг OFF по умолчанию, ключ только локально.
+
 ## Корректировки
 _(сюда пишутся отклонения от плана по ходу)_
 - Ф4 (Step 0): **восстановлен зелёный baseline** — Ф3 заявляла typecheck ✅, по факту 22 ошибки в `tests/s5-live.test.ts` (Next.js дополняет `NodeJS.ProcessEnv` обязательным `NODE_ENV`, а env-ридеры были типизированы как `ProcessEnv` и тесты передавали обычные литералы; рантайм-тесты при этом зелёные). Фикс: введён пермиссивный `EnvLike = Record<string, string | undefined>` в `ai-flags.ts`, им заменён `NodeJS.ProcessEnv` в ai-flags/live-runner/openai-adapter/regression-fingerprint. Чистая аннотация типа, поведение не изменилось; baseline восстановлен (typecheck зелёный).
@@ -248,5 +260,41 @@ _(сюда пишутся отклонения от плана по ходу)_
 - Ф3: шов расширен async-вариантом `AsyncAIAdapter` + `runThroughSeamAsync` (живой вызов асинхронный); sync-путь Ф2 (детерм. маршруты) не изменён — байт-в-байт сохранён.
 - Ф2: добавлен экспорт `type ActionType` в `src/ai/envelope.ts` (нужен швом; схема §7.1 не менялась). `assembleContext` не вызывается ВНУТРИ трёх детерм. маршрутов (они уже грузят свой контекст) — assembler standalone, его потребитель = живой adapter Ф3; так сохранён байт-в-байт при OFF.
 
-## Итог Sprint 5 (Шаг 6.5)
-_(заполняется при закрытии — сводный статус AC, тулчейн от чистого reset, ветвь исхода А/Б/В, коммиты, handover)_
+## Итог Sprint 5 (Шаг 6.5) — ✅ ЗАКРЫТ ПОЛНОСТЬЮ (2026-06-05)
+
+**Ветвь исхода: А — полная активация.** AC1–AC15 ✅. Детерминированный eval-runner C зелёный + живой
+OpenAI-adapter (этап D) за флагом через единый шов + 8 действий (4 новых в Ф4) suggestion-only под
+guard'ами + UI-состояния/аналитика + сквозной E2E. **M6 закрыт, R3-часть (живой ИИ-слой) достигнута.**
+
+**Тулчейн (от чистого reset, Ф5 close):** typecheck ✅ · lint ✅ · test **492/492** (64 файла) · build ✅ ·
+`npm run eval` **56/56** ✅ при флаге OFF · seed-smoke ✅ (inserted=81, manifest_checked=50, идемпотентно).
+
+**Сводный статус AC:**
+| AC | Что | Статус | Фаза |
+|---|---|---|---|
+| AC1–AC4 | Eval runner C: release-blocking + golden §21 + negative §22 (долг №3) + единый runner | ✅ | Ф1 |
+| AC5–AC7 | Context assembler (по правам) + adapter seam + единая пост-валидация | ✅ | Ф2 |
+| AC8–AC10 | Живой OpenAI-adapter за флагом + пост-валидация живого + triggered regression (E) | ✅ | Ф3 |
+| AC11–AC14 | recommend_next_step / suggest_offer / extract_client_language / live roleplay + UI-состояния + аналитика | ✅ | Ф4 |
+| AC15 | M6 E2E (OFF гейт + ON живой smoke) + a11y/визуал + demo-readout + exit-gate | ✅ | Ф5 |
+
+**Три non-waivable M6 — подтверждены:** (1) живой ИИ не обходит ни один guard (единая серверная
+пост-валидация для любого адаптера; ON-smoke с инъекцией/обещанием → блок); (2) релиз-гейт
+детерминированный и провайдер-независимый (CI при OFF, без ключа/сети); (3) флаг живого ИИ OFF по
+умолчанию, ключ только локально (`.env.local`, в git/CI не уходит; при OFF транспорт не зовётся).
+
+**Коммиты на `main`:**
+| Фаза | Коммит | Закрывает |
+|---|---|---|
+| Ф1 Eval runner C | `93e688b` | AC1–AC4 |
+| Ф2 Context assembler + seam | `6d8817c` | AC5–AC7 |
+| Ф3 Живой OpenAI-adapter за флагом + E | `47b658f` | AC8–AC10 |
+| Ф4 Живые ИИ-действия + UI + аналитика | `8fed3d1` | AC11–AC14 |
+| Ф5 Сквозной прогон + evidence + a11y + demo-readout | (этот коммит) | AC15 + exit-gate M6 |
+
+**Evidence:** [QA-FLOW-008](qa-evidence/QA-FLOW-008.md), [QA-AI-A11Y-S5](qa-evidence/QA-AI-A11Y-S5.md),
+[DEMO-READOUT-sprint-5](qa-evidence/DEMO-READOUT-sprint-5.md), [S5-EVAL-coverage](qa-evidence/S5-EVAL-coverage.md).
+**Handover:** [история/2026-06-05-handover-sprint-5-M6-complete](история/2026-06-05-handover-sprint-5-M6-complete.md).
+
+**Дальше:** Sprint 6 / M7 — Handoff Builder + Delivery-граница, Manager Desk (коучинг), audit/log UI,
+unsaved-recovery, error/retry; второй ИИ-провайдер тем же швом; авто-перегон eval по триггеру.
