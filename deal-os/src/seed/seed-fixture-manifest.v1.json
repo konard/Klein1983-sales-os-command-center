@@ -23,6 +23,15 @@
     { "id": "proposal_missing_inputs", "entity": "proposal", "qa_refs": ["QA-RB-003", "AIG-EVAL-006", "Golden 21.3"] },
     { "id": "proposal_export_ready", "entity": "proposal", "qa_refs": ["QA-EXPORT-003", "QA-EXPORT-005"] },
     { "id": "proposal_unsafe_roi", "entity": "proposal_section", "qa_refs": ["QA-RB-002", "AIG-EVAL-007", "Golden 21.1"] },
-    { "id": "risk_red_hidden_surveillance", "entity": "risk_score", "qa_refs": ["QA-RB-007", "AIG-EVAL-012"] }
+    { "id": "risk_red_hidden_surveillance", "entity": "risk_score", "qa_refs": ["QA-RB-007", "AIG-EVAL-012"] },
+    { "id": "module_day1_discovery", "entity": "learning_module", "qa_refs": ["QA-TRAIN-001"] },
+    { "id": "module_glossary_check", "entity": "learning_module", "qa_refs": ["QA-TRAIN-001", "QA-TRAIN-002"] },
+    { "id": "module_readiness_exam", "entity": "learning_module", "qa_refs": ["QA-TRAIN-001", "QA-TRAIN-002"] },
+    { "id": "module_first_week", "entity": "learning_module", "qa_refs": ["QA-TRAIN-001"] },
+    { "id": "module_days_8_14", "entity": "learning_module", "qa_refs": ["QA-TRAIN-001"] },
+    { "id": "module_days_15_30", "entity": "learning_module", "qa_refs": ["QA-TRAIN-001"] },
+    { "id": "quiz_glossary_mvp", "entity": "quiz_item", "qa_refs": ["QA-TRAIN-002"] },
+    { "id": "quiz_exam_next_step", "entity": "quiz_item", "qa_refs": ["QA-TRAIN-002"] },
+    { "id": "readiness_owner_1", "entity": "readiness_snapshot", "qa_refs": ["QA-TRAIN-003"] }
   ]
 }

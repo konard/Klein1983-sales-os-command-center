@@ -22,6 +22,7 @@ import {
   manualChaosRows,
   proposalDrafts,
   proposalSections,
+  quizItems,
   readinessSnapshots,
   riskScores,
   roleplayScenarios,
@@ -41,6 +42,7 @@ import {
   manualChaosRowsSeed,
   proposalDraftsSeed,
   proposalSectionsSeed,
+  quizItemsSeed,
   readinessSnapshotsSeed,
   riskScoresSeed,
   roleplayScenariosSeed,
@@ -65,6 +67,7 @@ const SEED_TABLES: { table: SQLiteTable; rows: Record<string, unknown>[] }[] = [
   { table: proposalSections, rows: proposalSectionsSeed },
   { table: approvals, rows: approvalsSeed },
   { table: learningModules, rows: learningModulesSeed },
+  { table: quizItems, rows: quizItemsSeed }, // FK: quiz_items.module_id → learning_modules
   { table: roleplayScenarios, rows: roleplayScenariosSeed },
   { table: learningProgress, rows: learningProgressSeed },
   { table: scheduledReviewItems, rows: scheduledReviewItemsSeed },

@@ -15,6 +15,13 @@
       "when": 1780513983129,
       "tag": "0001_domain_v0",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1780558443024,
+      "tag": "0002_chilly_gladiator",
+      "breakpoints": true
     }
   ]
 }

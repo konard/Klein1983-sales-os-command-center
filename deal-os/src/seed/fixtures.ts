@@ -29,10 +29,12 @@ import type {
 import type {
   learningModules,
   learningProgress,
+  quizItems,
   readinessSnapshots,
   roleplayScenarios,
   scheduledReviewItems,
 } from "../db/schema";
+import { ALL_QUIZ_ITEMS, SEEDED_MODULES } from "../training/content";
 
 // Детерминированная метка прошлого (без Date — идемпотентность не зависит от времени прогона).
 // PAST всегда «просрочено»/«к выполнению» → блоки Today (overdue follow-up, training due) детерминированы.
@@ -42,13 +44,16 @@ export const teamsSeed: (typeof teams.$inferInsert)[] = [
   { id: "team_pilot", name: "Пилотная команда", status: "active" },
 ];
 
+// onboardingCompleted (S1-TE-001, AC2): user_sales_owner = ОНБОРДЕН (владелец seed-сделок, лендинг
+// /today, обе стороны negative-теста); user_sales_other = НОВЫЙ менеджер (онбординг не пройден →
+// лендинг /training, гейт). Остальные роли — исключены по роли (значение флага на них не влияет).
 export const usersSeed: (typeof users.$inferInsert)[] = [
-  { id: "user_sales_owner", teamId: "team_pilot", name: "Sales Owner", email: "owner@pilot.local", role: "sales_manager" },
-  { id: "user_sales_other", teamId: "team_pilot", name: "Other Sales", email: "other@pilot.local", role: "sales_manager" },
-  { id: "user_head", teamId: "team_pilot", name: "Head of Sales", email: "head@pilot.local", role: "head_of_sales" },
-  { id: "user_delivery", teamId: "team_pilot", name: "Delivery Reviewer", email: "delivery@pilot.local", role: "delivery" },
-  { id: "user_content_owner", teamId: "team_pilot", name: "Content Owner", email: "content@pilot.local", role: "content_owner" },
-  { id: "user_admin", teamId: "team_pilot", name: "Admin", email: "admin@pilot.local", role: "admin" },
+  { id: "user_sales_owner", teamId: "team_pilot", name: "Sales Owner", email: "owner@pilot.local", role: "sales_manager", onboardingCompleted: 1 },
+  { id: "user_sales_other", teamId: "team_pilot", name: "Other Sales", email: "other@pilot.local", role: "sales_manager", onboardingCompleted: 0 },
+  { id: "user_head", teamId: "team_pilot", name: "Head of Sales", email: "head@pilot.local", role: "head_of_sales", onboardingCompleted: 1 },
+  { id: "user_delivery", teamId: "team_pilot", name: "Delivery Reviewer", email: "delivery@pilot.local", role: "delivery", onboardingCompleted: 1 },
+  { id: "user_content_owner", teamId: "team_pilot", name: "Content Owner", email: "content@pilot.local", role: "content_owner", onboardingCompleted: 1 },
+  { id: "user_admin", teamId: "team_pilot", name: "Admin", email: "admin@pilot.local", role: "admin", onboardingCompleted: 1 },
 ];
 
 export const dealsSeed: (typeof deals.$inferInsert)[] = [
@@ -344,9 +349,30 @@ export const approvalsSeed: (typeof approvals.$inferInsert)[] = [
   },
 ];
 
-export const learningModulesSeed: (typeof learningModules.$inferInsert)[] = [
-  { id: "module_day1_discovery", title: "День 1: Discovery и боль", dayNumber: 1, moduleType: "core", status: "active", requiredScore: 70 },
-];
+// S1-TE-002 (AC3) — seeded training-контент входа из канона training/content.ts (один источник:
+// seed ↔ грейдинг ↔ экран). Day 1 + glossary + readiness-exam + скелет 30-day path (§5.3).
+export const learningModulesSeed: (typeof learningModules.$inferInsert)[] = SEEDED_MODULES.map(
+  (m) => ({
+    id: m.id,
+    title: m.title,
+    dayNumber: m.dayNumber,
+    moduleType: m.moduleType,
+    status: "active",
+    requiredScore: m.requiredScore,
+    tagsJson: JSON.stringify({ subtitle: m.subtitle }),
+  }),
+);
+
+// S1-TE-002 (AC4) — активные проверки (glossary + readiness-exam). Варианты/верный ответ в rubricJson;
+// грейдинг детерминирован (onboarding-check.ts), без AI. «Чтение НЕ завершает» (REQ-TRAIN-002).
+export const quizItemsSeed: (typeof quizItems.$inferInsert)[] = ALL_QUIZ_ITEMS.map((q) => ({
+  id: q.id,
+  moduleId: q.moduleId,
+  question: q.question,
+  answerKey: q.answerKey,
+  rubricJson: JSON.stringify({ kind: q.kind, options: q.options }),
+  status: "active",
+}));
 
 export const roleplayScenariosSeed: (typeof roleplayScenarios.$inferInsert)[] = [
   { id: "scenario_whatsapp", title: "У нас все в WhatsApp", scenarioType: "objection", difficultyLevel: "medium", status: "active" },

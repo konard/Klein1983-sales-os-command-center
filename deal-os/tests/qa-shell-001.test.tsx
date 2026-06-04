@@ -12,7 +12,7 @@ import type { CurrentUser } from "../src/auth/current-user";
 // левый rail · верхняя command/search · рабочая область (main) · правая панель «Советник».
 // Советник — СИБЛИНГ main (не обёртка): не прячет рабочую область. Без hero/landing/LMS.
 describe("QA-SHELL-001 — App Shell регионы (Sprint 1, AC1)", () => {
-  const head: CurrentUser = { id: "user_head", name: "Head of Sales", role: "head_of_sales" };
+  const head: CurrentUser = { id: "user_head", name: "Head of Sales", role: "head_of_sales", onboardingCompleted: true };
   const items = buildRailItems(routePermissionsFor(head.role));
 
   const html = renderToStaticMarkup(

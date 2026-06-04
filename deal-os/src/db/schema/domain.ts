@@ -34,6 +34,9 @@ export const users = sqliteTable(
     email: text("email"),
     role: text("role").notNull(), // sales_manager | head_of_sales | delivery | content_owner | admin | ...
     status: text("status").notNull().default("active"),
+    // S1-TE-001/003 (Ф2) — мягкий разовый onboarding-гейт (S1-DEC-001): boolean, НЕ числовой порог.
+    // false → новый менеджер ограничен входом /training; разовое прохождение Day-1 (active-check) → true навсегда.
+    onboardingCompleted: integer("onboarding_completed").notNull().default(0),
     managerUserId: text("manager_user_id"),
     createdAt: text("created_at").notNull().default(now),
     updatedAt: text("updated_at").notNull().default(now),

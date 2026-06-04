@@ -28,8 +28,8 @@
 |---|---|---|---|---|
 | Ф0 Pre-flight (блокеры+ветвь) | — (S1-DEC-001) | — | — | ✅ 2026-06-04 |
 | Ф1 App Shell (role-aware) | S1-DEAL-001 | AC1 ✅ | M2 prereq | ✅ 2026-06-04 (test 81/81, build ✓) |
-| Ф2 Training-entry (вход) | S1-TE-001/002/003 | AC2–AC5 | M1.5 | ⬜ готов к запуску |
-| Ф3 Deal baseline + gates | S1-DEAL-002/003/004 | AC6–AC8 | M2 ← конец Sprint 1 (ветвь А) | ⬜ |
+| Ф2 Training-entry (вход) | S1-TE-001/002/003 | AC2–AC5 ✅ | M1.5 | ✅ 2026-06-04 (test 113/113, build ✓, smoke ✓) |
+| Ф3 Deal baseline + gates | S1-DEAL-002/003/004 | AC6–AC8 | M2 ← конец Sprint 1 (ветвь А) | ⬜ готов к запуску |
 | Ф4 Discovery + review_call + confirm | S1-DEAL-005, S1-AI-001/002/003 | AC9–AC11 | M3 | ⏭ Sprint 2 |
 | Ф5 Manual Chaos + Loss + Risk | S1-DEAL-006/007/008 | AC12 | M3 | ⏭ Sprint 2 |
 | Ф6 State strip + E2E + визуал | S1-DEAL-009, S1-QA-001/002 | AC13–AC15 | M3 close + exit | ⏭ Sprint 2 |
