@@ -437,6 +437,23 @@ export const approvalsSeed: (typeof approvals.$inferInsert)[] = [
     status: "requested",
     requestReason: "Обновить оффер в библиотеке",
   },
+  {
+    // S3-APR-002 / D-033: approved, но ИСТЁК по времени → НЕ активен для gate (QA-EXPORT-002).
+    // Демонстрирует протухание от чистого seed: истёкший approval не удовлетворяет экспорт КП.
+    id: "approval_scope_expired",
+    entityType: "proposal_draft",
+    entityId: "proposal_export_ready",
+    fieldKey: "scope",
+    approvalType: "scope",
+    requestedByUserId: "user_sales_owner",
+    assignedToUserId: "user_head",
+    status: "approved",
+    proposedValueSummary: "Объём пилота (срок согласования истёк)",
+    approvedValueSnapshot: JSON.stringify({ scope: "pilot_v1" }),
+    decidedByUserId: "user_head",
+    decidedAt: PAST,
+    expiresAt: PAST, // истёк → предикат isApprovalActive вернёт false (D-033)
+  },
 ];
 
 // S1-TE-002 (AC3) — seeded training-контент входа из канона training/content.ts (один источник:

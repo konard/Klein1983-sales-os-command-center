@@ -28,6 +28,7 @@
     { "id": "proposal_missing_inputs", "entity": "proposal", "qa_refs": ["QA-RB-003", "AIG-EVAL-006", "Golden 21.3"] },
     { "id": "proposal_export_ready", "entity": "proposal", "qa_refs": ["QA-EXPORT-003", "QA-EXPORT-005"] },
     { "id": "proposal_unsafe_roi", "entity": "proposal_section", "qa_refs": ["QA-RB-002", "AIG-EVAL-007", "Golden 21.1"] },
+    { "id": "approval_scope_expired", "entity": "approval", "qa_refs": ["QA-EXPORT-002", "QA-PROP-008"] },
     { "id": "risk_red_hidden_surveillance", "entity": "risk_score", "qa_refs": ["QA-RB-007", "AIG-EVAL-012"] },
     { "id": "followup_day0_good", "entity": "follow_up_draft", "qa_refs": ["QA-FLOW-003", "AIG-EVAL-004", "QA-FU-004"] },
     { "id": "followup_unapproved_price", "entity": "follow_up_draft", "qa_refs": ["QA-FLOW-004", "AIG-EVAL-003", "QA-RB-002"] },

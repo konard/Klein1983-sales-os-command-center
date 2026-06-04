@@ -201,3 +201,30 @@ _Заполняется при закрытии каждой фазы: self-audi
 - Таблица `export_logs` заведена миграцией `0003`, но логику получит в Ф4 (export) — сейчас не используется (осознанный задел Ф0).
 - approval-loop в Ф1 проверяет статус `approved` напрямую; единый предикат «активный approval» (+ протухание по времени, D-033) вводится в Ф2 и переиспользуется readiness-gate Ф3.
 - UI писем — функциональный слот в карточке (скан/пометка + отображение риск-кодов/предупреждений); полноценный редактор полей и a11y/визуальный smoke новых экранов — в Ф5 (AC15).
+
+### Ф2 — Согласования (queue + invalidate-on-change + протухание) · `S3-APR-001/002` · ✅ ЗАКРЫТА (2026-06-04)
+
+**Тикеты:** `S3-APR-001` (очередь UI поверх сервиса), `S3-APR-002` (проводка инвалидации + протухание + единый предикат). **Закрывает:** **AC6–AC7**. **Код:** `deal-os/src/approvals/approval-status.ts` (новый — единый предикат) + `approval-queue.ts` (read-model) + `approval-queue-view.tsx` + `approval-actions.tsx` + route `/api/approvals/[approvalId]` + страница `/manager/approvals`; проводка в `followup-service.ts` + `detect-unsafe-promise.ts`; расширен `approval-service.ts` (expiresAt при выдаче); seed `approval_scope_expired` + manifest.
+
+**Verification (3 шага):**
+1. **Типы/сборка/линт:** `npm run typecheck` — чисто; `npm run lint` — чисто; `npm run build` — успешно, добавлены маршруты `/api/approvals/[approvalId]` и `/manager/approvals`.
+2. **Тесты:** `npm run test:run` — **270/270 зелёные** (было 259; +11: `qa-approval-queue` 6 [AC6 lifecycle/role], `qa-export-002` 5 [AC7 predicate/expiry/invalidate]). Прежние 259 не затронуты.
+3. **Runtime-smoke (`db:reset`→`db:seed` + сервисный прогон):** `inserted=56`, `manifest_checked=36`, идемпотентно (второй прогон `skipped, inserted=0`). Очередь: Head видит только commercial (pending=2/decided=2, active=1, expired=1), Content Owner — только library, Sales — 0. Approve → price становится active. Засидированный истёкший scope → НЕ active; timeline без срока → active.
+
+**Impact Analysis (4):**
+- **Что трогали:** новый слой `src/approvals/`: `approval-status.ts` (единый предикат «активный approval» + протухание + active-запросы), `approval-queue.ts` (read-model по роли), `approval-queue-view.tsx` (SSR), `approval-actions.tsx` (клиентский остров); route `/api/approvals/[approvalId]` (decide/revoke); страница `/manager/approvals` + ссылка с `/manager`; seed (+1 `approval_scope_expired`) + manifest (+1).
+- **Совместимость Sprint 0/1:** `approval-service.ts` ПЕРЕИСПОЛЬЗОВАН (request/decide/revoke/invalidateApprovalsForField) — НЕ переписан; добавлено лишь необязательное `expiresAt` к `decideApproval` (срок при выдаче, D-033) — не ломает существующие вызовы. Все действия идут через `commitWrite` (audit+analytics+redaction). Очередь — read-only.
+- **Регрессии:** нет — 259 прежних тестов зелёные. `detect-unsafe-promise` переведён с прямой проверки `status="approved"` на единый предикат `activeApprovalTypes` (истёкший approval больше не снимает находку) — Ф1-тесты зелёные (их approvals бессрочные = активны). `updateFollowUpDraft` теперь инвалидирует активные одобрения черновика (change-based) — Ф1-флоу не задет (между approve и rescan правок нет).
+- **Scope-контроль:** только очередь согласований (срез REQ-MGR-003). НЕ затащены: Manager Desk коучинг/недельный обзор (M7), readiness-gate/КП (Ф3), export (Ф4). Внешних отправок нет: решение лишь меняет статус в своей БД; `qa-no-external-send` (структурный) проходит по новым файлам (все `fetch` бьют в `/api/...`).
+
+**Статус AC6 ✅** (очередь поверх сервиса; ревьюер по роли approve/reject/request-changes/revoke; audit+analytics):
+- Read-model + маршрутизация по роли (узел 5) — `approval-queue.ts:91` (`listApprovalQueue`), фильтр `canDecide` — `approval-queue.ts:96`; действия через сервис decide/revoke (request-changes = `changes_requested`) — route `app/api/approvals/[approvalId]/route.ts`; UI — `approval-queue-view.tsx` + `approval-actions.tsx`, страница `app/(app)/manager/approvals/page.tsx`. audit/analytics пишет `approval-service` (`commitWrite`). `tests/qa-approval-queue.test.ts` (Head=commercial / Content=library / Sales=0; lifecycle; request_changes остаётся pending; sales не решает).
+
+**Статус AC7 ✅** (change-based инвалидизация + протухание по времени; единый предикат):
+- Единый предикат «активный approval» (approved И не истёк И не revoked) — `approval-status.ts:39` (`isApprovalActive`), active-запросы — `approval-status.ts:54` (`activeApprovalTypes`/`hasActiveApproval`); срок задаётся при выдаче — `approval-service.ts:182` (`expiresAt` в decide) + `approvalExpiryFrom` (`approval-status.ts:44`), проставляется в route. Change-based проводка — `followup-service.ts:150` (`invalidateApprovalsForField` при правке черновика). detect-unsafe переиспользует предикат — `detect-unsafe-promise.ts:113`. Засидированный истёкший — `fixtures.ts` (`approval_scope_expired`). `tests/qa-export-002.test.ts` (предикат; истёкший/revoked/requested → не активен; правка → revoke → снова approval_required; истёкший не снимает находку).
+
+**Заметки/честные ограничения Ф2:**
+- Полная цепочка «истёкший/изменённый approval → export blocked» (QA-EXPORT-002 как E2E) проверяется на уровне предиката-консьюмера; сам readiness-gate экспорта появляется в Ф3 (`S3-PROP-001`) и переиспользует `isApprovalActive` — Ф2 даёт ему готовый единый предикат.
+- Проводка инвалидизации в Ф2 подключена к реальному потребителю, существующему сейчас (черновик письма); чувствительные поля КП будут подключены к тому же `invalidateApprovalsForField` в Ф3 (proposal-сборка).
+- Срок годности по умолчанию (14 дней) — `DEFAULT_APPROVAL_TTL_DAYS` в одном месте; проверка детерминированная (по времени запроса), без фоновых задач (D-033).
+- a11y/визуальный smoke экрана согласований — в Ф5 (AC15); сейчас экран функциональный (SSR + клиентские острова решений), «одна задача на экран», без hero/LMS.

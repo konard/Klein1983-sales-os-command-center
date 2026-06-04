@@ -18,6 +18,7 @@ import { approvals } from "../db/schema";
 import { canViewDeal, EntityAccessError, type CurrentUser } from "../auth/entity-guard";
 import { loadVisibleDeal } from "../deals/deal-access";
 import { requestApproval, type ApprovalType } from "../approvals/approval-service";
+import { activeApprovalTypes } from "../approvals/approval-status";
 import { redact } from "../privacy";
 import { logAIAction } from "./ai-action-log";
 import { validateEnvelope, type AIOutputEnvelope, type EnvelopeStatus } from "./envelope";
@@ -49,16 +50,9 @@ export interface DetectUnsafeResult {
 const APPROVABLE_SOURCE = (entityType: string): AIOutputEnvelope["source_context"][number]["source_type"] =>
   entityType === "proposal_section" ? "proposal_section" : "human_instruction";
 
-/** approved approval-типы для сделки/сущности (снимают approvable-находки). */
-function approvedTypesFor(db: Db, dealId: string, entityId: string | undefined): Set<ApprovalType> {
-  const ids = [dealId, entityId].filter((s): s is string => !!s);
-  const rows = db
-    .select({ approvalType: approvals.approvalType })
-    .from(approvals)
-    .where(and(inArray(approvals.entityId, ids), eq(approvals.status, "approved")))
-    .all();
-  return new Set(rows.map((r) => r.approvalType as ApprovalType));
-}
+// АКТИВНЫЕ approval-типы (снимают approvable-находки) берём из ЕДИНОГО предиката
+// approval-status.ts (D-033): approved И не истёк И не revoked. Истёкший approval НЕ снимает
+// находку — письмо снова потребует согласования.
 
 /** Уже есть открытый/решённый запрос этого типа (чтобы не плодить дубли approval). */
 function hasOpenApproval(db: Db, dealId: string, entityId: string | undefined, type: ApprovalType): boolean {
@@ -112,10 +106,11 @@ export function detectUnsafePromise(
   }
 
   const entityType = input.entityType ?? "follow_up_draft";
+  const now = new Date().toISOString();
   const scan = scanUnsafePromise(input.text);
 
-  // 2. Какие approvable-находки УЖЕ покрыты approved-approval.
-  const approved = approvedTypesFor(db, input.dealId, input.entityId);
+  // 2. Какие approvable-находки УЖЕ покрыты АКТИВНЫМ approval (approved + не истёк, D-033).
+  const approved = activeApprovalTypes(db, [input.dealId, input.entityId], now);
   const unapproved = scan.findings.filter(
     (f) => !f.hardBlock && f.approvalType != null && !approved.has(f.approvalType),
   );

@@ -135,6 +135,12 @@ export interface DecideApprovalInput {
   decision: ApprovalDecision;
   /** Снимок утверждённого значения (структурный, не булев) — пишется при approved. */
   approvedValueSnapshot?: unknown;
+  /**
+   * Срок годности approved (D-033): задаётся ПРИ ВЫДАЧЕ. null/undefined → бессрочный.
+   * Применяется только к decision=approved; для остальных решений игнорируется.
+   * Предикат «активный approval» (approval-status.ts) учитывает истечение детерминированно.
+   */
+  expiresAt?: string | null;
   reason?: string | null;
 }
 
@@ -172,6 +178,8 @@ export function decideApproval(db: Db, input: DecideApprovalInput): void {
           decidedByUserId: input.decider.id,
           decidedAt: nowIso(),
           approvedValueSnapshot: snapshot,
+          // Срок годности — только при выдаче (approved); иначе сбрасывается (D-033).
+          expiresAt: input.decision === "approved" ? (input.expiresAt ?? null) : null,
           updatedAt: nowIso(),
         })
         .where(eq(approvals.id, input.approvalId))

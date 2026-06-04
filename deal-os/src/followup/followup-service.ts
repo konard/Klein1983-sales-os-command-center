@@ -19,6 +19,7 @@ import {
   type FollowUpContent,
 } from "./followup-model";
 import { detectUnsafePromise, type UnsafeDecision } from "../ai/detect-unsafe-promise";
+import { invalidateApprovalsForField } from "../approvals/approval-service";
 
 export type FollowUpDraft = typeof followUpDrafts.$inferSelect;
 
@@ -142,6 +143,15 @@ export function updateFollowUpDraft(
   }
   const anchor = patch.anchorAt ?? row.anchorAt ?? now;
   const cadenceStage = cadenceStageFor(anchor, now);
+
+  // QA-PROP-008 (S3-APR-002): контент письма изменился → ранее одобренные чувствительные обещания
+  // (price/timeline/scope/…) по этому черновику больше не действительны. Инвалидируем активные
+  // approvals этой сущности — потребуется пересканировать и заново согласовать (change-based).
+  invalidateApprovalsForField(db, {
+    entityType: "follow_up_draft",
+    entityId: draftId,
+    reason: "Изменён черновик письма → прежние одобрения чувствительных полей недействительны",
+  });
 
   const res = commitWrite(db, {
     validate: () => ({ draftId }),
