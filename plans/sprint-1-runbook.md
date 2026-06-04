@@ -32,7 +32,7 @@
 | Ф3 Deal baseline + gates | S1-DEAL-002/003/004 | AC6–AC8 ✅ | M2 ← конец Sprint 1 (ветвь А) | ✅ 2026-06-04 (test 135/135, build ✓, smoke ✓) |
 | Ф4 Discovery + review_call + confirm | S1-DEAL-005, S1-AI-001/002/003 | AC9–AC11 ✅ | M3 | ✅ 2026-06-04 (test 167/167, build ✓, smoke ✓; D-020 решён) |
 | Ф5 Manual Chaos + Loss + Risk | S1-DEAL-006/007/008 | AC12 ✅ | M3 | ✅ 2026-06-04 (test 196/196, build ✓, smoke ✓) |
-| Ф6 State strip + E2E + визуал | S1-DEAL-009, S1-QA-001/002 | AC13–AC15 | M3 close + exit | ⏭ Sprint 2 |
+| Ф6 State strip + E2E + визуал | S1-DEAL-009, S1-QA-001/002 | AC13–AC15 ✅ | M3 close + exit | ✅ 2026-06-04 (test 238/238, build ✓, smoke ✓) |
 
 > Правило середины-провала (на любой фазе): застрял в таймбоксе → закоммить рабочее, заглуши зависящий контракт, явно выбери ветвь исхода А/Б/В из плана. Контекст держать 40–60%.
 
@@ -169,8 +169,9 @@
 
 ---
 
-## Ф6 — State strip + E2E + визуал + demo-readout  _(ветвь Б / Sprint 2)_
-**Тикеты:** `S1-DEAL-009` (state strip), `S1-QA-001` (E2E + evidence + demo-readout), `S1-QA-002` (a11y/визуал smoke). **Закрывает:** **AC13–AC15 + сводный exit-gate §5.1**. **Milestone:** M3 close.
+## Ф6 — State strip + E2E + визуал + demo-readout  _(ветвь Б / Sprint 2)_ ✅ ЗАКРЫТА 2026-06-04
+**Тикеты:** `S1-DEAL-009` (state strip), `S1-QA-001` (E2E + evidence + demo-readout), `S1-QA-002` (a11y/визуал smoke). **Закрывает:** **AC13–AC15 + сводный exit-gate §5.1** ✅. **Milestone:** M3 close.
+> **✅ Итог:** test **238/238** · typecheck/lint/build ✓ · live-smoke ✓ (state-strip 5 сигналов server-side, процесс=ok/хаос=risk/потери·готовность·шаг=warn; red override→Bad-fit/risk; Delivery→404, Head→200; `inserted=49`, идемпотентен). Non-waivable no-external-send доказан структурно (`qa-no-external-send` 4/4). Evidence — `plans/qa-evidence/QA-FLOW-001.md`, `QA-FLOW-002.md`, `DEMO-READOUT-sprint-1.md`. Детали — self-audit 4.2 «Ф6» в [плане](2026-06-04-sprint-1-training-entry-deal-core.md). **Sprint 1 закрыт полностью (AC1–AC15).**
 **Зависимости:** Ф3 (AC8), Ф5 (AC12). **Читать:** Roadmap §7 (first demo slice), §9 (M3 QA-gate); Execution Pack §5.1 (exit gate), §8 (QA-evidence template).
 **Gate:** `QA-FLOW-001/002` от чистого reset, `QA-SHELL-001..004`, `QA-SEC-003`, accessibility; demo-readout пакет.
 
@@ -197,10 +198,10 @@
 
 ---
 
-## Закрытие Sprint 1 ✅ (2026-06-04, ветвь А)
-- **Статус AC:** AC1–AC8 ✅ (объём ветви А — сплит на Ф3). AC9–AC15 → Sprint 2 (M3).
-- **Exit-gate §5.1 (training-вход → deal-baseline):** ✅ — см. «ИТОГ Sprint 1» в [плане](2026-06-04-sprint-1-training-entry-deal-core.md).
-- **Тулчейн (HEAD `03b74f4`):** test **135/135** · typecheck/lint/build ✅ · smoke ✅ (`inserted=45`, `manifest_checked=24`).
-- **Коммиты:** Ф1 `d2d1b14` · Ф2 `cec9f8f` · Ф3 `03b74f4`.
-- **Ветвь исхода (Шаг 6.5):** **А — полная активация** → Sprint 2 = M3 (Ф4–Ф6, discovery → review_call → confirm → Chaos/Loss/Risk → state-strip/E2E).
-- **Handover / startup:** [история/2026-06-04-handover-sprint-1-complete.md](история/2026-06-04-handover-sprint-1-complete.md).
+## Закрытие Sprint 1 ✅✅ (2026-06-04, ПОЛНЫЙ объём — ветви А+Б)
+- **Статус AC:** **AC1–AC15 ✅** — все. Ветвь А (AC1–AC8) закрыта на Ф3; ветвь Б (AC9–AC15) добрала Ф4–Ф6 в тот же день. Полный дневной цикл ценности Deal-core поднят.
+- **Exit-gate §5.1 (полный, training-вход → deal-core → state-strip/first safe step):** ✅ — см. «ИТОГ Sprint 1 — ПОЛНЫЙ exit-gate» в [плане](2026-06-04-sprint-1-training-entry-deal-core.md).
+- **Тулчейн (Ф6 close, поверх `a7b9e46`):** test **238/238** (32 файла) · typecheck/lint/build ✅ · live-smoke ✅ (`inserted=49`, `manifest_checked=29`, state-strip server-side).
+- **Коммиты:** Ф1 `d2d1b14` · Ф2 `cec9f8f` · Ф3 `03b74f4` · Ф4 `5ba002a` · Ф5 `a7b9e46` · Ф6 (см. git log).
+- **Ветвь исхода (Шаг 6.5):** **А — полная активация (полный объём)** → дальше Sprint 2 = M4 (follow-up / approvals / proposal studio) либо M5 (Today / Training Lab / Library) — по решению владельца.
+- **Handover / startup:** [история/2026-06-04-handover-sprint-1-complete.md](история/2026-06-04-handover-sprint-1-complete.md) (Ф3/ветвь А) + новый handover Ф6 (полное закрытие) в `plans/история/`.

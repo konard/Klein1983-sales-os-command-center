@@ -9,16 +9,19 @@ import {
   statusLabel,
 } from "./deal-model";
 import { nextStepAlertText, type NextStepHealth } from "./next-step";
+import { StateStrip } from "./state-strip";
+import type { StateStripSignal } from "./state-strip-model";
 import type { ContactRow } from "./deal-access";
 import type { DealRow } from "./deal-model";
 
 // Табы Deal Workspace (§5.2). Overview/Discovery (Ф4) + Chaos/Loss/Risk (Ф5) активны.
+// href → in-page section id: табы — keyboard-focusable якоря (AC15 «Tab по deal-tabs», UX §10/§11).
 const DEAL_TABS = [
-  { key: "overview", label: "Обзор", active: true },
-  { key: "discovery", label: "Discovery", active: true },
-  { key: "manual-chaos", label: "Ручной хаос", active: true },
-  { key: "loss-map", label: "Карта потерь", active: true },
-  { key: "risk", label: "Риск", active: true },
+  { key: "overview", label: "Обзор", active: true, href: "#next-step" },
+  { key: "discovery", label: "Discovery", active: true, href: "#discovery" },
+  { key: "manual-chaos", label: "Ручной хаос", active: true, href: "#manual-chaos" },
+  { key: "loss-map", label: "Карта потерь", active: true, href: "#loss-map" },
+  { key: "risk", label: "Риск", active: true, href: "#risk" },
 ];
 
 function Field({ label, value }: { label: string; value: React.ReactNode }) {
@@ -44,6 +47,7 @@ export function DealDetailView({
   ownerName,
   contacts,
   health,
+  stateStrip,
   stageEditorSlot,
   nextStepEditorSlot,
   discoverySlot,
@@ -53,6 +57,8 @@ export function DealDetailView({
   ownerName: string;
   contacts: ContactRow[];
   health: NextStepHealth;
+  /** Ф6 — 5 сигналов нарратива (REQ-GLOB-002): процесс→хаос→потери→готовность→первый шаг. */
+  stateStrip: StateStripSignal[];
   stageEditorSlot: React.ReactNode;
   nextStepEditorSlot: React.ReactNode;
   /** Ф4 — Discovery / AI-review-секция (S1-AI-002). */
@@ -105,25 +111,35 @@ export function DealDetailView({
             {badFit && <Flag>Bad-fit ревью</Flag>}
           </div>
         )}
+
+        {/* Ф6 (AC13, REQ-GLOB-002) — state-strip нарратива: процесс→хаос→потери→готовность→первый шаг. */}
+        <StateStrip signals={stateStrip} />
       </header>
 
       {/* Tabs (§5.2): Overview активен; остальные — Sprint 2. */}
       <nav className="mt-5 flex gap-1 border-b border-line" aria-label="Разделы сделки">
-        {DEAL_TABS.map((t) => (
-          <span
-            key={t.key}
-            aria-current={t.active ? "page" : undefined}
-            data-active={t.active}
-            className={
-              t.active
-                ? "border-b-2 border-accent-strong px-3 py-2 text-[13px] text-ink"
-                : "px-3 py-2 text-[13px] text-ink-secondary"
-            }
-          >
-            {t.label}
-            {!t.active && <span className="ml-1 text-[10px] text-line">· S2</span>}
-          </span>
-        ))}
+        {DEAL_TABS.map((t) =>
+          t.active ? (
+            <a
+              key={t.key}
+              href={t.href}
+              data-tab={t.key}
+              data-active={true}
+              className="rounded-t border-b-2 border-accent-strong px-3 py-2 text-[13px] text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent-strong"
+            >
+              {t.label}
+            </a>
+          ) : (
+            <span
+              key={t.key}
+              data-active={false}
+              className="px-3 py-2 text-[13px] text-ink-secondary"
+            >
+              {t.label}
+              <span className="ml-1 text-[10px] text-line">· S2</span>
+            </span>
+          ),
+        )}
       </nav>
 
       {/* Next step alert (REQ-DEAL-009) — обязателен для здоровой активной сделки. */}
@@ -206,7 +222,7 @@ export function DealDetailView({
       </section>
 
       {/* Discovery / AI-review (Ф4, S1-AI-002) — недоверенный вход → детерминированный разбор. */}
-      {discoverySlot}
+      <div id="discovery">{discoverySlot}</div>
 
       {/* Manual Chaos / Loss Map / Risk (Ф5, S1-DEAL-006/007/008). */}
       {assessmentSlot}

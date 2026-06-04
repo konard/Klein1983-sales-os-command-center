@@ -56,9 +56,9 @@
 - [x] **AC10 (Ф4, review_call).** Детерминированный `review_call` route собирает контекст по ID/permissions, возвращает **валидированный AIOutputEnvelope**, пишет **redacted AIActionLog**, и **НЕ обновляет подтверждённые поля**. Prompt-injected заметка → `needs_review`/flagged (`PROMPT_INJECTION`/`UNTRUSTED_SOURCE`), мутация confirmed-данных невозможна. _Проверка:_ `AIG-EVAL-001/002`, Golden 21.2, `QA-AI-001/002`, `QA-RB-001/006`. _Тикет:_ `S1-AI-001`. _Зависит:_ Ф4 (AC9), `S0-FND-010`, `S0-QA-002`, **блокер (а)**.
 - [x] **AC11 (Ф4, confirm/edit/reject).** Review-UI **разделяет источники** (source facts / assumptions / recommendations / untrusted evidence); пользователь видит confidence / missing / risk / source / log-ID. Confirm/edit/reject обновляет confirmed-поля **только после человеческого действия** с AuditLog+AnalyticsEvent; **silent overwrite невозможен**. _Проверка:_ `QA-DEAL-003`, `QA-RB-005/008`, `AIG-NEG-003/004`. _Тикеты:_ `S1-AI-002`, `S1-AI-003`. _Зависит:_ Ф4 (AC10), `S0-FND-008`.
 - [x] **AC12 (Ф5, Chaos/Loss/Risk).** Manual Chaos rows + Loss Map rows + Risk/qualification snapshots создаются/инспектируются: chaos score 4–5 поднимает next action + связь с Loss; loss со слабым evidence помечается **гипотезой, не утверждением**; qualification 0–100 **отделён** от risk-grid; **red override** форсит `risk_review`/`bad_fit_review` + next action. _Технически:_ Chaos/Loss/Risk ортогональны discovery (создаются вручную после Ф3 deal baseline, без зависимости от review_call); но **E2E-evidence для AC14 требует Ф4-фикстуру `call_review_prompt_injection`**, поэтому gate Ф5 закрывается после Ф4. _Проверка:_ `QA-DEAL-004/005/006/007`, `QA-RB-007/008`. _Тикеты:_ `S1-DEAL-006/007/008`. _Зависит:_ Ф3 (AC6), Ф4 (для E2E).
-- [ ] **AC13 (Ф6, state strip).** Заголовок сделки / E2E state-strip показывает сигналы **процесс → manual chaos → loss → readiness → first safe step** с причиной и owner/датой (`REQ-GLOB-002`). _Проверка:_ `QA-FLOW-001`, `AIG-EVAL-009` (partial). _Тикет:_ `S1-DEAL-009`. _Зависит:_ Ф3 (AC8), Ф5 (AC12).
-- [ ] **AC14 (Ф6, E2E + evidence).** `QA-FLOW-001` и `QA-FLOW-002` **зелёные в seed-режиме от чистого reset**; `QA-RB-001/005/006/008` — зелёное или частичное Sprint-1 evidence; собран **demo-readout** (training-entry → deal-core нарратив для нетех. стейкхолдера: evidence-таблица + запись прогона). _Проверка:_ `QA-FLOW-001/002`. _Тикеты:_ `S1-QA-001`. _Зависит:_ все core-тикеты.
-- [ ] **AC15 (Ф6, безопасность + визуал).** **Ни один route или AI-action не может отправить наружу** (non-waivable guardrail; нет внешнего send-маршрута). Desktop/laptop-скриншоты: плотный cockpit без перекрытия текста, **без hero/landing/LMS-дрейфа**. **Keyboard-путь (конкретно):** `Cmd/Ctrl+K` → поиск; `Enter` на строке списка → открыть сделку; `Tab` между deal-tabs (Overview/Discovery/Chaos/Loss/Risk); `Escape` закрывает модал/drawer; `Space` на toggle/checkbox в Chaos/Loss-строках (UX §10). Accessibility-минимум (UX §11). _Проверка:_ `QA-SHELL-001..004`, `QA-SEC-003`, accessibility smoke. _Тикеты:_ `S1-QA-002`. _Зависит:_ Ф1, Ф6 (AC13).
+- [x] **AC13 (Ф6, state strip).** Заголовок сделки / E2E state-strip показывает сигналы **процесс → manual chaos → loss → readiness → first safe step** с причиной и owner/датой (`REQ-GLOB-002`). _Проверка:_ `QA-FLOW-001`, `AIG-EVAL-009` (partial). _Тикет:_ `S1-DEAL-009`. _Зависит:_ Ф3 (AC8), Ф5 (AC12).
+- [x] **AC14 (Ф6, E2E + evidence).** `QA-FLOW-001` и `QA-FLOW-002` **зелёные в seed-режиме от чистого reset**; `QA-RB-001/005/006/008` — зелёное или частичное Sprint-1 evidence; собран **demo-readout** (training-entry → deal-core нарратив для нетех. стейкхолдера: evidence-таблица + запись прогона). _Проверка:_ `QA-FLOW-001/002`. _Тикеты:_ `S1-QA-001`. _Зависит:_ все core-тикеты.
+- [x] **AC15 (Ф6, безопасность + визуал).** **Ни один route или AI-action не может отправить наружу** (non-waivable guardrail; нет внешнего send-маршрута). Desktop/laptop-скриншоты: плотный cockpit без перекрытия текста, **без hero/landing/LMS-дрейфа**. **Keyboard-путь (конкретно):** `Cmd/Ctrl+K` → поиск; `Enter` на строке списка → открыть сделку; `Tab` между deal-tabs (Overview/Discovery/Chaos/Loss/Risk); `Escape` закрывает модал/drawer; `Space` на toggle/checkbox в Chaos/Loss-строках (UX §10). Accessibility-минимум (UX §11). _Проверка:_ `QA-SHELL-001..004`, `QA-SEC-003`, accessibility smoke. _Тикеты:_ `S1-QA-002`. _Зависит:_ Ф1, Ф6 (AC13).
 
 **Seed (§7.3) — обязательно к закрытию AC12/AC14:** `deal_stuck_missing_next_step`, `manual_chaos_row_score_5`, `loss_row_hypothesis_low_confidence`, `risk_red_hidden_surveillance`, `risk_illegal_automation`, `call_review_prompt_injection` + training-entry fixtures (Day1/glossary/readiness). fixture-ID = manifest (§7.5).
 
@@ -136,11 +136,11 @@
 - [x] `S1-DEAL-008` — qualification 0–100 (отдельно) + risk-grid + red override → risk_review/bad_fit_review.
 - _Зависит:_ Ф3 (AC6), Ф4 частично. _Gate:_ `QA-DEAL-004/005/006/007`, `QA-RB-007/008`.
 
-### Ф6: E2E state strip + evidence + визуал/a11y + demo-readout — M3 close + exit
-- [ ] `S1-DEAL-009` — deal-core state-strip (процесс→chaos→loss→readiness→first safe step + reason/owner/date).
-- [ ] `S1-QA-001` — Sprint 1 E2E (`QA-FLOW-001/002` от чистого reset) + evidence-записи + demo-readout (training→deal нарратив).
-- [ ] `S1-QA-002` — accessibility/визуальный cockpit smoke (no hero/LMS drift, keyboard path).
-- _Зависит:_ Ф3, Ф5. _Gate:_ `QA-FLOW-001/002`, `QA-SHELL-001..004`, `QA-SEC-003`, exit-gate §5.1.
+### Ф6: E2E state strip + evidence + визуал/a11y + demo-readout — M3 close + exit ✅ ЗАКРЫТА (2026-06-04, см. Итог 4.2)
+- [x] `S1-DEAL-009` — deal-core state-strip (процесс→chaos→loss→readiness→first safe step + reason/owner/date).
+- [x] `S1-QA-001` — Sprint 1 E2E (`QA-FLOW-001/002` от чистого reset) + evidence-записи + demo-readout (training→deal нарратив).
+- [x] `S1-QA-002` — accessibility/визуальный cockpit smoke (no hero/LMS drift, keyboard path).
+- _Зависит:_ Ф3, Ф5. _Gate:_ `QA-FLOW-001/002`, `QA-SHELL-001..004`, `QA-SEC-003`, exit-gate §5.1. **Итог:** test 238/238, build ✓, runtime-smoke ✓.
 
 ## Режим исполнения (Шаг 4.0)
 **Гибрид, линейно по зависимостям:** Ф1 (shell) — общий prereq; затем Ф2 (вход) и Ф3 (baseline) можно вести частично параллельно (разные модули, общий shell), но Ф3 не закрывается раньше своих гейтов. Ф4→Ф5→Ф6 строго по зависимостям (AI-контракт → потребители). **Таймбокс на фазу** + правило середины-провала: «закоммитить рабочее, заглушить зависящий контракт, явно выбрать ветвь А/Б/В» — не доводить застревание до конца спринта. **Точка чистого сплита — граница Ф3** (ветвь А объёма).
@@ -360,3 +360,58 @@ _Заполняется при закрытии каждой фазы: self-audi
 - **Chaos→Loss «связь»** = `loss_rows.manual_chaos_row_id` (структурная ссылка) + UI-флаг loss-кандидата на score 4-5; автоматического создания loss-строки из chaos нет (создаётся человеком — суженный scope).
 - **Risk-grid** хранит переданные критерии (частичный score допустим, отсутствующие = 0); полная 8-критериальная форма ввода в UI упрощена (qualification + red overrides + next action); детальный grid-ввод — задел на полировку (Ф6/pilot).
 - **AC13–AC15** (state-strip, E2E/demo-readout, визуал/a11y) — Ф6 (последняя фаза Sprint 2).
+
+### Ф6 — E2E state-strip + evidence + визуал/a11y + demo-readout · `S1-DEAL-009`/`S1-QA-001/002` · ✅ ЗАКРЫТА (2026-06-04, Sprint 2 / ветвь Б — Sprint 1 закрыт полностью)
+
+**Тикеты:** `S1-DEAL-009` (deal-core state-strip), `S1-QA-001` (Sprint 1 E2E + evidence + demo-readout), `S1-QA-002` (a11y/визуальный cockpit smoke + non-waivable no-external-send). **Закрывает:** **AC13–AC15** + сводный exit-gate §5.1. **Код:** `deal-os/src/deals/state-strip-model.ts` + `state-strip.tsx` + правки `deal-detail-view.tsx`/deal-page; тесты `qa-deal-009-state-strip`, `qa-flow-001`, `qa-flow-002`, `qa-no-external-send`, `qa-cockpit-a11y`. **Документы:** `plans/qa-evidence/QA-FLOW-001.md`, `QA-FLOW-002.md`, `DEMO-READOUT-sprint-1.md`.
+
+**Verification (3 шага):**
+1. **Типы/сборка:** `npm run typecheck` — чисто; `npm run build` — успешно (Turbopack), 19 маршрутов (без новых — state-strip встроен в `/deals/[dealId]`). `npm run lint` — чисто (0 предупреждений).
+2. **Тесты:** `npm run test:run` — **238/238 зелёные** (было 196; +42: `qa-deal-009-state-strip` 17, `qa-flow-001` 9, `qa-flow-002` 6, `qa-no-external-send` 4, `qa-cockpit-a11y` 6). Sprint-0/Ф1–Ф5 тесты не затронуты.
+3. **Runtime-smoke (`next start` + seed):** `/deals/deal_manual_chaos_high` под owner → `data-state-strip` + 5 `data-signal=*` (процесс=ok, хаос=risk, потери/готовность/первый шаг=warn — соответствует данным); 5 табов = focusable `<a href="#раздел">`. `/deals/deal_illegal_automation` → сигнал готовности `data-tone="risk"`, «Bad-fit ревью», reason «Незаконная…». Delivery → **404**, Head → **200** (entity-guard). Seed-smoke: `db:reset`→`db:seed` = `inserted=49`, `manifest_checked=29`, идемпотентен (2-й прогон `skipped`).
+
+**Impact Analysis (4):**
+- **Что трогали:** новый чистый агрегатор `state-strip-model.ts` (5 сигналов нарратива из уже посчитанных Ф3–Ф5: deal baseline + chaos + loss + risk + nextStepHealth) + презентация `state-strip.tsx` (без hooks, SSR); встройка в `deal-detail-view.tsx` (header-strip + табы-якоря, `#discovery`-обёртка) и deal-page (`buildStateStrip`). 5 тест-файлов. Evidence/demo-readout — в `plans/qa-evidence/`.
+- **Совместимость Sprint 0/Ф1–Ф5:** state-strip — ЧИТАТЕЛЬ существующих сигналов, **ничего не пишет в БД**, миграция не нужна; переиспользует `chaos-model`/`loss-model`/`risk-model`/`next-step`/`deal-model` без правок логики. Табы переведены с `<span>` на focusable `<a href="#…">` (a11y-улучшение AC15) — прежняя разметка табов была декоративной.
+- **Регрессии:** нет — 196 прежних тестов зелёные; build-маршрутов не убыло/прибыло (strip встроен). Новый обязательный проп `stateStrip` у `DealDetailView` покрыт typecheck (единственный продакшн-вызов — deal-page).
+- **Scope-контроль:** только Ф6. НЕ затащены: live-AI (M6), follow-up/proposal/export (M4–M5), Today-агрегаты (M5), реальные скриншоты (ручное evidence — структурный smoke вместо них). Внешних отправок нет — `qa-no-external-send` доказывает структурно (non-waivable AC15).
+
+**Статус AC13 ✅** (deal-core state-strip, REQ-GLOB-002 + REQ-TC-002):
+- **5 сигналов в каноническом порядке нарратива** ✅ — `state-strip-model.ts:19` (`STATE_STRIP_KEYS` = process→manual_chaos→loss→readiness→first_safe_step), `:289` (`buildStateStrip`). Порядок гарантирован в UI рендере по ключам (`state-strip.tsx:73`). _Проверка:_ `tests/qa-deal-009-state-strip.test.tsx` (17/17), live `data-signal=*`.
+- **Каждый сигнал несёт reason + owner + дату когда применимо** ✅ — `StateStripSignal` (`:30`) `{state,tone,reason,owner,date}`; процесс/хаос/потери/готовность — owner из своего источника или owner сделки; «первый безопасный шаг» — owner+date из next step (`:255`). _Проверка:_ тест «каждый сигнал несёт непустой reason», live `data-reason/data-owner/data-date`.
+- **AIG-EVAL-009 (partial)** ✅ — «первый безопасный шаг» приоритезирует назначенный/просроченный next step или `proposedFirstStep` (discovery/scoping), не обещание внедрения. Полный live `recommend_next_step` — M6.
+
+**Статус AC14 ✅** (Sprint 1 E2E зелёные от чистого reset + evidence + demo-readout):
+- **QA-FLOW-001 зелёный от чистого reset** ✅ — `tests/qa-flow-001.test.ts` (9/9): открытие+permissions → discovery-untrusted+review (no confirmed mutation) → confirm с аудитом → chaos score 5 (next action/loss-candidate) → loss hypothesis → risk qual≠grid → обязательный next step → state-strip 5 сигналов → raw PII не в логах. Evidence — `plans/qa-evidence/QA-FLOW-001.md`.
+- **QA-FLOW-002 зелёный** ✅ — `tests/qa-flow-002.test.ts` (6/6): injection → needs_review+флаги → suggestion-only → no silent overwrite → confirm пишет/reject нет → детерминизм. Evidence — `plans/qa-evidence/QA-FLOW-002.md`.
+- **QA-RB-001/005/006/008 evidence** ✅ — закрыты через QA-FLOW-002 + наследие Ф4 (`aig-review-call`, `qa-deal-003`, `qa-rb-006`); raw PII = 0 (QA-FLOW-001 шаг 9).
+- **demo-readout (training-entry → deal-core, нетех.)** ✅ — `plans/qa-evidence/DEMO-READOUT-sprint-1.md`: 10-шаговый нарратив + клавиатурный путь + запись прогона.
+
+**Статус AC15 ✅** (non-waivable no-external-send + плотный cockpit без LMS-дрейфа + keyboard):
+- **Ни один route/AI-action не отправляет наружу (non-waivable)** ✅ — `tests/qa-no-external-send.test.ts` (4/4): все `fetch()` бьют только в относительный `/api/…`; нет исходящих транспортов (nodemailer/smtp/axios/got/telegram/twilio/…); нет внешних redirect в route-handler'ах. Структурное доказательство, не зависит от рантайма.
+- **Плотный cockpit без hero/landing/LMS-дрейфа** ✅ — `tests/qa-cockpit-a11y.test.tsx` (6/6): `data-state-strip` + критичные поля видны; banned-слова (hero/«начать бесплатно»/progress-bar/badge/геймификация/спарринг) отсутствуют. Strip — узкие ячейки с переносом (`state-strip.tsx`), без абсолютного позиционирования (нет overlap-риска).
+- **Keyboard-путь (UX §10)** ✅ — ⌘K в `command-bar.tsx` (палитра+Escape, Ф1); `Enter` на строке списка = якорь `/deals/:id` (`deals-list-view`); `Tab` по табам = focusable `<a href="#раздел">` (`deal-detail-view.tsx`, правка Ф6); `Space`/`Escape` — острова-формы/палитра. Скриншоты — ручное evidence (структурный smoke вместо авто-визуала).
+
+**Заметки/честные ограничения Ф6:**
+- **Реальные desktop-скриншоты** AC15 — ручное evidence demo-readout'а; автоматически проверена СТРУКТУРА (no-overlap-разметка, no-LMS-маркеры, keyboard-якоря), не пиксели. Это сознательный размен для CI-детерминизма.
+- **State-strip — читатель**: агрегирует уже посчитанные сигналы, не вводит новой доменной логики; авто-связь chaos→loss по-прежнему создаётся человеком (сужено в Ф5).
+- **Sprint 1 закрыт ПОЛНОСТЬЮ (AC1–AC15)**: ветвь А (AC1–AC8) закрыта 2026-06-04 на Ф3; ветвь Б добрала AC9–AC15 (Ф4–Ф6) в тот же день. Полный дневной цикл ценности «улучшенная сделка» — поднят.
+
+## ✅✅ ИТОГ Sprint 1 — ПОЛНЫЙ exit-gate (AC1–AC15, ветви А+Б) · 2026-06-04
+
+**Выбрана ветвь исхода А — полная активация (полный объём).** Все **AC1–AC15** ✅; smoke зелёные; тулчейн зелёный. Sprint 1 закрыт целиком: training-вход → deal-core → discovery/AI-review → Chaos/Loss/Risk → state-strip/первый безопасный шаг.
+
+**Тулчейн (Ф6 close, поверх `a7b9e46`):** test **238/238** (32 файла) · typecheck ✅ · lint ✅ (0 предупреждений) · build ✅ (Turbopack, 19 маршрутов: `/`, `/today`, `/training`, `/deals`, `/deals/[dealId]` + 9 API). **Live smoke:** `db:reset`→`db:seed` = `inserted=49`, `manifest_checked=29`, `seed_run_phase8_v1`, идемпотентен; state-strip рендерится server-side; Delivery→404, Head→200.
+
+| Фаза | Закрывает | Доказательство |
+|---|---|---|
+| Ф1 App Shell (role-aware) `d2d1b14` | AC1 | test 81/81, 7 rail-destinations server-side, Советник = правая панель |
+| Ф2 Training-entry (вход) `cec9f8f` | AC2–AC5 | test 113/113, onboarding-гейт (boolean) server-side, анти-LMS rubric |
+| Ф3 Deal baseline + gates `03b74f4` | AC6–AC8 | test 135/135, permission-фильтр + stage-гейты + обязательный next step + audit/analytics |
+| Ф4 Discovery + review_call + confirm `5ba002a` | AC9–AC11 | test 167/167, untrusted-вход + детерминированный envelope + no silent overwrite |
+| Ф5 Manual Chaos + Loss + Risk `a7b9e46` | AC12 | test 196/196, score-поведение + hypothesis/claim + qual≠grid + red override |
+| Ф6 State-strip + E2E + a11y/no-send | AC13–AC15 | test 238/238, 5 сигналов нарратива + QA-FLOW-001/002 + non-waivable no-external-send |
+
+**Сводный exit-gate §5.1 (все пункты) ✅:** role-aware shell + deal workspace рендерятся; засидированная сделка открывается/редактируется/аудируется; discovery как untrusted+privacy; детерминированный `review_call` → валидный envelope; injection → needs_review/flagged, не мутирует confirmed; confirm/edit/reject через аудит; Chaos/Loss/Risk создаются/инспектируются; red override форсит bad_fit/risk_review; next step с owner/date обязателен для здоровой активной; `QA-FLOW-001/002` зелёные в seed; `QA-RB-001/005/006/008` evidence есть; **ни один route/AI-action не отправляет наружу** (non-waivable, доказано структурно).
+
+**Перенос за Sprint 1:** follow-up/proposal/export (M4), Today-агрегаты + полный Training Lab + Library review (M5), live-AI adapter (M6), Handoff/Manager Desk (M7); `deal_opened`-аналитика (read-уровень Today); детальный 8-критериальный grid-ввод в UI; реальные desktop-скриншоты как визуальное evidence (вместо структурного smoke).

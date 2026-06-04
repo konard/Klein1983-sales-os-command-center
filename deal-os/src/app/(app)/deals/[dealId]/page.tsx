@@ -16,6 +16,7 @@ import {
   FUNNEL_STAGE_LABELS,
 } from "@/deals/deal-model";
 import { nextStepHealth } from "@/deals/next-step";
+import { buildStateStrip } from "@/deals/state-strip-model";
 import { DealDetailView } from "@/deals/deal-detail-view";
 import { DealStageForm } from "@/deals/deal-stage-form";
 import { DealNextStepForm } from "@/deals/deal-next-step-form";
@@ -112,6 +113,17 @@ export default async function DealDetailPage({
   const chaosRows = listChaosRows(db, user, dealId);
   const lossRowsList = listLossRows(db, user, dealId);
   const riskSnapshot = latestRiskScore(db, user, dealId);
+
+  // Ф6 (AC13, REQ-GLOB-002) — агрегируем сигналы Ф3–Ф5 в state-strip заголовка сделки.
+  const stateStrip = buildStateStrip({
+    deal,
+    ownerName: ownerRow?.name ?? deal.ownerUserId,
+    chaosRows,
+    lossRows: lossRowsList,
+    riskSnapshot,
+    health,
+  });
+
   const assessmentSlot = (
     <AssessmentView
       chaosRows={chaosRows}
@@ -129,6 +141,7 @@ export default async function DealDetailPage({
       ownerName={ownerRow?.name ?? deal.ownerUserId}
       contacts={contacts}
       health={health}
+      stateStrip={stateStrip}
       discoverySlot={discoverySlot}
       assessmentSlot={assessmentSlot}
       nextStepEditorSlot={
