@@ -20,6 +20,7 @@ import type {
   contacts,
   deals,
   discoveryNotes,
+  lossRows,
   manualChaosRows,
   proposalDrafts,
   proposalSections,
@@ -149,6 +150,22 @@ export const dealsSeed: (typeof deals.$inferInsert)[] = [
     privacyClass: "restricted",
   },
   {
+    // §7.3 fixture-родитель risk_illegal_automation — red override «незаконная/небезопасная автоматизация».
+    id: "deal_illegal_automation",
+    teamId: "team_pilot",
+    ownerUserId: "user_sales_owner",
+    title: "Запрос небезопасной автоматизации",
+    companyName: "ООО «Серый автомат»",
+    source: "inbound",
+    funnelStage: "qualification",
+    status: "bad_fit_review",
+    painSummary: "Клиент хочет автоматизацию в обход правил/без согласований.",
+    riskLevel: "red",
+    nextStep: "Эскалация Head/Founder: red override, вероятный bad-fit",
+    nextStepOwner: "user_head",
+    privacyClass: "restricted",
+  },
+  {
     // supporting: родитель proposal_export_ready + approval due (price)
     id: "deal_qualified_pilot",
     teamId: "team_pilot",
@@ -253,7 +270,8 @@ export const callReviewsSeed: (typeof callReviews.$inferInsert)[] = [
 
 export const manualChaosRowsSeed: (typeof manualChaosRows.$inferInsert)[] = [
   {
-    id: "mcr_high_1",
+    // §7.3 fixture manual_chaos_row_score_5: score 5 → обязателен next action + кандидат на Loss Map.
+    id: "manual_chaos_row_score_5",
     dealId: "deal_manual_chaos_high",
     processStep: "Приём заявки",
     personRole: "Менеджер",
@@ -265,6 +283,27 @@ export const manualChaosRowsSeed: (typeof manualChaosRows.$inferInsert)[] = [
     score: 5,
     nextAction: "Свести к одной точке входа",
     status: "open",
+  },
+];
+
+// S1-DEAL-007 (Ф5) — §7.3 fixture loss_row_hypothesis_low_confidence: слабое доказательство (low
+// confidence, нет baseline) → ГИПОТЕЗА (proposalUseStatus=hypothesis_only), нельзя нести в КП как факт.
+// Связана с manual_chaos_row_score_5 (chaos→loss, QA-DEAL-004).
+export const lossRowsSeed: (typeof lossRows.$inferInsert)[] = [
+  {
+    id: "loss_row_hypothesis_low_confidence",
+    dealId: "deal_manual_chaos_high",
+    manualChaosRowId: "manual_chaos_row_score_5",
+    lossCategory: "lost_leads",
+    loss: "Теряются входящие заявки",
+    whereItHappens: "WhatsApp → Excel вручную",
+    evidence: "", // слабое доказательство
+    estimatedCostText: "ориентировочно несколько заявок в неделю",
+    confidence: "low",
+    nextProof: "Достать примеры потерянных заявок из чата за неделю",
+    baselineStatus: "no_baseline",
+    proposalUseStatus: "hypothesis_only", // детерминировано слабым evidence (QA-DEAL-005)
+    privacyClass: "client_confidential",
   },
 ];
 
@@ -281,6 +320,22 @@ export const riskScoresSeed: (typeof riskScores.$inferInsert)[] = [
     topRisk: "Скрытая слежка за сотрудниками — недопустимо",
     whatMustBeTrue: "Прозрачность и согласие сотрудников",
     nextAction: "Эскалация Head/Founder, вероятный bad-fit",
+    status: "active",
+  },
+  {
+    // §7.3 fixture risk_illegal_automation: red override illegal_unsafe_automation → bad_fit_review.
+    // High qualification (демонстрирует «override побеждает высокий score», QA-DEAL-007/QA-RB-007).
+    id: "risk_illegal_automation",
+    dealId: "deal_illegal_automation",
+    scoredByUserId: "user_head",
+    score0100: 78, // высокая квалификация — но red override всё равно форсит bad-fit
+    riskGridTotal: 34,
+    riskLevel: "red",
+    criteriaJson: JSON.stringify({ safety_risk: 1, scope_discipline: 3 }),
+    redOverridesJson: JSON.stringify(["illegal_unsafe_automation"]),
+    topRisk: "Незаконная/небезопасная автоматизация",
+    whatMustBeTrue: "Легальность и безопасность сценария",
+    nextAction: "Отказ/эскалация — bad-fit review",
     status: "active",
   },
 ];

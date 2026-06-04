@@ -31,7 +31,7 @@
 | Ф2 Training-entry (вход) | S1-TE-001/002/003 | AC2–AC5 ✅ | M1.5 | ✅ 2026-06-04 (test 113/113, build ✓, smoke ✓) |
 | Ф3 Deal baseline + gates | S1-DEAL-002/003/004 | AC6–AC8 ✅ | M2 ← конец Sprint 1 (ветвь А) | ✅ 2026-06-04 (test 135/135, build ✓, smoke ✓) |
 | Ф4 Discovery + review_call + confirm | S1-DEAL-005, S1-AI-001/002/003 | AC9–AC11 ✅ | M3 | ✅ 2026-06-04 (test 167/167, build ✓, smoke ✓; D-020 решён) |
-| Ф5 Manual Chaos + Loss + Risk | S1-DEAL-006/007/008 | AC12 | M3 | ⏭ Sprint 2 |
+| Ф5 Manual Chaos + Loss + Risk | S1-DEAL-006/007/008 | AC12 ✅ | M3 | ✅ 2026-06-04 (test 196/196, build ✓, smoke ✓) |
 | Ф6 State strip + E2E + визуал | S1-DEAL-009, S1-QA-001/002 | AC13–AC15 | M3 close + exit | ⏭ Sprint 2 |
 
 > Правило середины-провала (на любой фазе): застрял в таймбоксе → закоммить рабочее, заглуши зависящий контракт, явно выбери ветвь исхода А/Б/В из плана. Контекст держать 40–60%.
@@ -144,8 +144,9 @@
 
 ---
 
-## Ф5 — Manual Chaos + Loss Map + Risk/qualification + red override  _(ветвь Б / Sprint 2)_
-**Тикеты:** `S1-DEAL-006` (Manual Chaos), `S1-DEAL-007` (Loss Map), `S1-DEAL-008` (qualification + risk + red override). **Закрывает:** **AC12**. **Milestone:** M3.
+## Ф5 — Manual Chaos + Loss Map + Risk/qualification + red override  _(ветвь Б / Sprint 2)_ ✅ ЗАКРЫТА 2026-06-04
+**Тикеты:** `S1-DEAL-006` (Manual Chaos), `S1-DEAL-007` (Loss Map), `S1-DEAL-008` (qualification + risk + red override). **Закрывает:** **AC12** ✅. **Milestone:** M3.
+> **✅ Итог:** test **196/196** · typecheck/lint/build ✓ · live-smoke ✓ (chaos 4-5→next action; loss low-conf→гипотеза; red override→bad_fit_review при qual=90 + audit; delivery→404). Детали — self-audit 4.2 «Ф5» в [плане](2026-06-04-sprint-1-training-entry-deal-core.md). **Дальше:** Ф6 (state-strip + E2E + визуал → закрытие Sprint 2).
 **Зависимости:** Ф3 (AC6), Ф4 (для E2E-evidence). **Читать:** UX/IA §5 (Manual Chaos/Loss/Risk экраны); Functional REQ-DEAL-004..007/011; источники `manual-chaos-map`, `loss-map`, `deal-risk-scoring`.
 **Gate:** `QA-DEAL-004/005/006/007`, `QA-RB-007/008`.
 

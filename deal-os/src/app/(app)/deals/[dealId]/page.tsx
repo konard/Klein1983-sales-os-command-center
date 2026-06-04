@@ -24,6 +24,11 @@ import { loadLatestReview } from "@/ai/review-service";
 import { buildReviewView } from "@/ai/review-view-model";
 import { ReviewView } from "@/ai/review-view";
 import { ReviewExtractionActions, RunReviewButton } from "@/ai/review-actions";
+import { listChaosRows } from "@/chaos/chaos-service";
+import { listLossRows } from "@/loss/loss-service";
+import { latestRiskScore } from "@/risk/risk-service";
+import { AssessmentView } from "@/assessment/assessment-view";
+import { AddChaosRow, AddLossRow, SaveRiskScore } from "@/assessment/assessment-forms";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -103,6 +108,21 @@ export default async function DealDetailPage({
     </section>
   );
 
+  // Ф5 — Manual Chaos / Loss Map / Risk (инспекция + create-острова для тех, кто вправе редактировать).
+  const chaosRows = listChaosRows(db, user, dealId);
+  const lossRowsList = listLossRows(db, user, dealId);
+  const riskSnapshot = latestRiskScore(db, user, dealId);
+  const assessmentSlot = (
+    <AssessmentView
+      chaosRows={chaosRows}
+      lossRows={lossRowsList}
+      riskSnapshot={riskSnapshot}
+      chaosAddSlot={canEdit ? <AddChaosRow dealId={deal.id} /> : undefined}
+      lossAddSlot={canEdit ? <AddLossRow dealId={deal.id} chaosRowIds={chaosRows.map((r) => r.id)} /> : undefined}
+      riskAddSlot={canEdit ? <SaveRiskScore dealId={deal.id} /> : undefined}
+    />
+  );
+
   return (
     <DealDetailView
       deal={deal}
@@ -110,6 +130,7 @@ export default async function DealDetailPage({
       contacts={contacts}
       health={health}
       discoverySlot={discoverySlot}
+      assessmentSlot={assessmentSlot}
       nextStepEditorSlot={
         <DealNextStepForm
           dealId={deal.id}

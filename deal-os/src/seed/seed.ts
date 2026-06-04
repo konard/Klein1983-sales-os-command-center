@@ -20,6 +20,7 @@ import {
   discoveryNotes,
   learningModules,
   learningProgress,
+  lossRows,
   manualChaosRows,
   proposalDrafts,
   proposalSections,
@@ -41,6 +42,7 @@ import {
   discoveryNotesSeed,
   learningModulesSeed,
   learningProgressSeed,
+  lossRowsSeed,
   manualChaosRowsSeed,
   proposalDraftsSeed,
   proposalSectionsSeed,
@@ -65,6 +67,7 @@ const SEED_TABLES: { table: SQLiteTable; rows: Record<string, unknown>[] }[] = [
   { table: discoveryNotes, rows: discoveryNotesSeed },
   { table: callReviews, rows: callReviewsSeed }, // FK: deal_id → deals, discovery_note_id → discovery_notes
   { table: manualChaosRows, rows: manualChaosRowsSeed },
+  { table: lossRows, rows: lossRowsSeed }, // FK: deal_id → deals, manual_chaos_row_id → manual_chaos_rows
   { table: riskScores, rows: riskScoresSeed },
   { table: proposalDrafts, rows: proposalDraftsSeed },
   { table: proposalSections, rows: proposalSectionsSeed },
