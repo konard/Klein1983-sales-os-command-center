@@ -51,6 +51,13 @@
     { "id": "module_days_15_30", "entity": "learning_module", "qa_refs": ["QA-TRAIN-001"] },
     { "id": "quiz_glossary_mvp", "entity": "quiz_item", "qa_refs": ["QA-TRAIN-002"] },
     { "id": "quiz_exam_next_step", "entity": "quiz_item", "qa_refs": ["QA-TRAIN-002"] },
-    { "id": "readiness_owner_1", "entity": "readiness_snapshot", "qa_refs": ["QA-TRAIN-003"] }
+    { "id": "readiness_owner_1", "entity": "readiness_snapshot", "qa_refs": ["QA-TRAIN-003"] },
+    { "id": "module_final_exam", "entity": "learning_module", "qa_refs": ["QA-TRAIN-001"] },
+    { "id": "quiz_qual_separate", "entity": "quiz_item", "qa_refs": ["QA-TRAIN-002"] },
+    { "id": "scenario_need_ai", "entity": "roleplay_scenario", "qa_refs": ["QA-TRAIN-003", "AIG-EVAL-010"] },
+    { "id": "scenario_too_expensive", "entity": "roleplay_scenario", "qa_refs": ["QA-TRAIN-003"] },
+    { "id": "progress_owner_final_exam", "entity": "learning_progress", "qa_refs": ["QA-TRAIN-002"] },
+    { "id": "review_owner_future", "entity": "scheduled_review_item", "qa_refs": ["QA-TRAIN-005"] },
+    { "id": "readiness_owner_0", "entity": "readiness_snapshot", "qa_refs": ["QA-TRAIN-004"] }
   ]
 }

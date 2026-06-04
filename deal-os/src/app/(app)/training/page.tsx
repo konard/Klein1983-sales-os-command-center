@@ -10,6 +10,12 @@ import { SEEDED_MODULES } from "@/training/content";
 import { buildReadinessView } from "@/training/readiness-model";
 import { TrainingView, type PathNodeView } from "@/training/training-view";
 import { OnboardingCheckForm } from "@/training/onboarding-check-form";
+import { getModuleProgress } from "@/training/progress-service";
+import { listReviews } from "@/training/spaced-review";
+import { buildReadinessReport } from "@/training/readiness-history";
+import { ROLEPLAY_SCENARIOS } from "@/training/roleplay-content";
+import { TrainingLabView } from "@/training/training-lab-view";
+import { ReviewCompleteButton } from "@/training/review-actions";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -47,12 +53,42 @@ export default async function TrainingPage() {
     isEntry: m.dayNumber === 1,
   }));
 
+  // Ежедневный слой (Тренажёрный зал, M5) — для онбордженных пользователей ПОВЕРХ входа новичка.
+  const lab =
+    user && user.onboardingCompleted ? (
+      (() => {
+        const now = new Date().toISOString();
+        const reviews = listReviews(db, user.id, now);
+        const reviewActionSlotById: Record<string, React.ReactNode> = {};
+        for (const r of [...reviews.overdue, ...reviews.dueToday]) {
+          reviewActionSlotById[r.id] = <ReviewCompleteButton itemId={r.id} />;
+        }
+        return (
+          <TrainingLabView
+            path={getModuleProgress(db, user.id)}
+            reviews={reviews}
+            readiness={buildReadinessReport(db, user.id)}
+            scenarios={ROLEPLAY_SCENARIOS.map((s) => ({
+              id: s.id,
+              title: s.title,
+              objection: s.objection,
+              difficultyLevel: s.difficultyLevel,
+            }))}
+            reviewActionSlotById={reviewActionSlotById}
+          />
+        );
+      })()
+    ) : null;
+
   return (
-    <TrainingView
-      onboardingCompleted={user?.onboardingCompleted ?? false}
-      pathNodes={pathNodes}
-      readiness={readiness}
-      checkSlot={<OnboardingCheckForm />}
-    />
+    <>
+      <TrainingView
+        onboardingCompleted={user?.onboardingCompleted ?? false}
+        pathNodes={pathNodes}
+        readiness={readiness}
+        checkSlot={<OnboardingCheckForm />}
+      />
+      {lab}
+    </>
   );
 }

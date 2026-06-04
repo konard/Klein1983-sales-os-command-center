@@ -38,7 +38,9 @@ import type {
   roleplayScenarios,
   scheduledReviewItems,
 } from "../db/schema";
-import { ALL_QUIZ_ITEMS, SEEDED_MODULES } from "../training/content";
+import { ALL_QUIZ_ITEMS } from "../training/content";
+import { PATH_MODULES, PATH_QUIZ_ITEMS } from "../training/path-content";
+import { ROLEPLAY_SCENARIOS } from "../training/roleplay-content";
 import { LIBRARY_STUBS, LIBRARY_STUB_IDS, LIBRARY_STUB_SUMMARY } from "../library/library-stubs";
 
 // Детерминированная метка прошлого (без Date — идемпотентность не зависит от времени прогона).
@@ -624,9 +626,10 @@ export const libraryEntriesSeed: (typeof libraryEntries.$inferInsert)[] = [
   },
 ];
 
-// S1-TE-002 (AC3) — seeded training-контент входа из канона training/content.ts (один источник:
-// seed ↔ грейдинг ↔ экран). Day 1 + glossary + readiness-exam + скелет 30-day path (§5.3).
-export const learningModulesSeed: (typeof learningModules.$inferInsert)[] = SEEDED_MODULES.map(
+// S1-TE-002 (AC3) + S4-TRN-001 (AC4) — seeded 30-дневный путь: вход (Day1/glossary/exam, Sprint 1) +
+// модули пути (неделя1/дни8-14/дни15-30) + ФИНАЛЬНЫЙ экзамен (день 30). Один источник: канон
+// training/content.ts + path-content.ts (PATH_MODULES) ↔ грейдинг ↔ экран.
+export const learningModulesSeed: (typeof learningModules.$inferInsert)[] = PATH_MODULES.map(
   (m) => ({
     id: m.id,
     title: m.title,
@@ -638,9 +641,13 @@ export const learningModulesSeed: (typeof learningModules.$inferInsert)[] = SEED
   }),
 );
 
-// S1-TE-002 (AC4) — активные проверки (glossary + readiness-exam). Варианты/верный ответ в rubricJson;
-// грейдинг детерминирован (onboarding-check.ts), без AI. «Чтение НЕ завершает» (REQ-TRAIN-002).
-export const quizItemsSeed: (typeof quizItems.$inferInsert)[] = ALL_QUIZ_ITEMS.map((q) => ({
+// S1-TE-002 (AC4) + S4-TRN-001 — активные проверки: онбординг-квизы (glossary + readiness-exam) +
+// квизы пути (квалификация vs риск, дни 8-14). Варианты/верный ответ в rubricJson; грейдинг
+// детерминирован (onboarding-check.ts / progress-service.ts), без AI. «Чтение НЕ завершает».
+export const quizItemsSeed: (typeof quizItems.$inferInsert)[] = [
+  ...ALL_QUIZ_ITEMS,
+  ...PATH_QUIZ_ITEMS,
+].map((q) => ({
   id: q.id,
   moduleId: q.moduleId,
   question: q.question,
@@ -758,11 +765,27 @@ export const followUpDraftsSeed: (typeof followUpDrafts.$inferInsert)[] = [
   },
 ];
 
-export const roleplayScenariosSeed: (typeof roleplayScenarios.$inferInsert)[] = [
-  { id: "scenario_whatsapp", title: "У нас все в WhatsApp", scenarioType: "objection", difficultyLevel: "medium", status: "active" },
-  { id: "scenario_ai_hype", title: "Нам бы ИИ внедрить", scenarioType: "qualification", difficultyLevel: "medium", status: "active" },
-];
+// S4-TRN-002 (AC6) — ролевые сценарии с ключевыми возражениями + ЭТАЛОННАЯ РУБРИКА (ходы +
+// reference) в rubricJson. Источник детерминированного скоринга (roleplay-scorer.ts), БЕЗ живой
+// модели (D-035). promptContext = реплика-возражение клиента.
+export const roleplayScenariosSeed: (typeof roleplayScenarios.$inferInsert)[] = ROLEPLAY_SCENARIOS.map(
+  (s) => ({
+    id: s.id,
+    title: s.title,
+    scenarioType: s.scenarioType,
+    difficultyLevel: s.difficultyLevel,
+    promptContext: s.objection,
+    rubricJson: JSON.stringify({
+      scenarioKey: s.scenarioKey,
+      referenceMoveIds: s.referenceMoveIds,
+      moves: s.moves,
+    }),
+    status: "active",
+  }),
+);
 
+// S1-TE / S4-TRN-001 — прогресс по пути для user_sales_owner: day1 в работе (training due, блок
+// «Сводки дня»), модуль недели в работе, финальный экзамен ждёт проверки руководителя (check_required).
 export const learningProgressSeed: (typeof learningProgress.$inferInsert)[] = [
   {
     // training due — блок «Сводки дня»: review/обучение к выполнению
@@ -774,8 +797,29 @@ export const learningProgressSeed: (typeof learningProgress.$inferInsert)[] = [
     attemptCount: 1,
     nextReviewAt: PAST,
   },
+  {
+    // путь: неделя 1 в работе (рабочий продукт ещё не сдан)
+    id: "progress_owner_first_week",
+    userId: "user_sales_owner",
+    moduleId: "module_first_week",
+    status: "in_progress",
+    score: 0,
+    attemptCount: 0,
+  },
+  {
+    // путь: финальный экзамен запрошен на проверку руководителю (manager_review)
+    id: "progress_owner_final_exam",
+    userId: "user_sales_owner",
+    moduleId: "module_final_exam",
+    status: "check_required",
+    score: 0,
+    attemptCount: 1,
+  },
 ];
 
+// S4-TRN-003 (AC8) — интервальные повторения. PAST → детерминированно overdue_review (блок
+// «Сводки дня»: просроченное повторение). FUTURE → детерминированно upcoming. due_today зависит
+// от now и проверяется тестом QA-TRAIN-005 по переданному времени запроса (без cron).
 export const scheduledReviewItemsSeed: (typeof scheduledReviewItems.$inferInsert)[] = [
   {
     id: "review_owner_day1",
@@ -786,9 +830,35 @@ export const scheduledReviewItemsSeed: (typeof scheduledReviewItems.$inferInsert
     status: "scheduled",
     reviewIntervalDays: 1,
   },
+  {
+    id: "review_owner_future",
+    userId: "user_sales_owner",
+    sourceType: "learning_module",
+    sourceId: "module_days_8_14",
+    dueAt: "2999-01-01T00:00:00.000Z", // далёкое будущее → всегда upcoming, независимо от now
+    status: "scheduled",
+    reviewIntervalDays: 7,
+  },
 ];
 
+// S4-TRN-003 (AC7) — ИСТОРИЯ готовности (≥2 снимка): динамика балла во времени, не одна цифра.
+// createdAt задан явно для детерминированного порядка (новый → старый). readiness_owner_1 — свежее.
 export const readinessSnapshotsSeed: (typeof readinessSnapshots.$inferInsert)[] = [
+  {
+    id: "readiness_owner_0",
+    userId: "user_sales_owner",
+    score: 48,
+    painDiscoveryScore: 55,
+    lossMappingScore: 40,
+    clarityScore: 50,
+    safetyScore: 70,
+    nextStepScore: 40,
+    handoffScore: 35,
+    dealHygieneScore: 55,
+    sourceMetricsJson: JSON.stringify({ basis: "seed_fixture" }),
+    createdAt: "2026-05-01T00:00:00.000Z",
+    updatedAt: "2026-05-01T00:00:00.000Z",
+  },
   {
     id: "readiness_owner_1",
     userId: "user_sales_owner",
@@ -801,5 +871,7 @@ export const readinessSnapshotsSeed: (typeof readinessSnapshots.$inferInsert)[] 
     handoffScore: 40,
     dealHygieneScore: 65,
     sourceMetricsJson: JSON.stringify({ basis: "seed_fixture" }),
+    createdAt: "2026-05-15T00:00:00.000Z",
+    updatedAt: "2026-05-15T00:00:00.000Z",
   },
 ];

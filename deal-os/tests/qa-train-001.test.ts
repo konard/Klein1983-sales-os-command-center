@@ -17,6 +17,7 @@ import {
   MODULE_READINESS_EXAM,
   SEEDED_MODULES,
 } from "../src/training/content";
+import { PATH_QUIZ_ITEMS } from "../src/training/path-content";
 
 // QA-TRAIN-001 (Ф2, AC3) — seeded training-контент входа: Day 1 / glossary / readiness-exam /
 // скелет 30-day path засидированы БЕЗ зависимости от Knowledge Library; fixture-ID = manifest.
@@ -52,7 +53,8 @@ describe("QA-TRAIN-001 — seeded training-контент (AC3)", () => {
 
   it("активные проверки (glossary + exam) засидированы с answerKey и вариантами", () => {
     const rows = db.select().from(quizItems).all();
-    expect(rows.length).toBe(ALL_QUIZ_ITEMS.length);
+    // S4-TRN-001: набор расширен квизами пути (дни 8-14) сверх онбординг-набора.
+    expect(rows.length).toBe(ALL_QUIZ_ITEMS.length + PATH_QUIZ_ITEMS.length);
     for (const q of ALL_QUIZ_ITEMS) {
       const row = rows.find((r) => r.id === q.id);
       expect(row, `quiz ${q.id} засижен`).toBeTruthy();
