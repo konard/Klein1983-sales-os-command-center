@@ -50,6 +50,20 @@ export const STATE_STRIP_LABELS: Record<StateStripKey, string> = {
   first_safe_step: "Первый безопасный шаг",
 };
 
+/**
+ * Сводка готовности КП (S3-QA-002, REQ-GLOB-002) — производная от readiness-gate Ф3 (read-only).
+ * Передаётся в state-strip, чтобы сигналы «готовность» и «первый безопасный шаг» отражали путь к КП.
+ */
+export interface ProposalReadinessSummary {
+  status: "export_ready" | "approval_pending" | "blocked";
+  /** Сколько критичных входов/согласований не выполнено. */
+  blockerCount: number;
+  /** Верхний блокер (label) — для сигнала готовности. */
+  topBlocker: string | null;
+  /** Следующее безопасное действие к КП (unblock верхнего блокера). */
+  nextAction: string | null;
+}
+
 export interface StateStripInput {
   deal: DealRow;
   /** RU-имя owner-сделки (для подписи ответственного, когда у сигнала нет своего). */
@@ -59,6 +73,11 @@ export interface StateStripInput {
   riskSnapshot: RiskScoreRow | null;
   /** Здоровье next step (Ф3) — переиспользуется для «первого безопасного шага». */
   health: NextStepHealth;
+  /**
+   * Готовность КП (Sprint 3 / Ф5). Если задана — сигналы «Готовность» и «Первый безопасный шаг»
+   * отражают путь к КП. Не задана (undefined) → прежнее поведение (риск/квалификация). Read-only.
+   */
+  proposalReadiness?: ProposalReadinessSummary | null;
 }
 
 function isBlank(v: string | null | undefined): boolean {
@@ -168,15 +187,57 @@ function lossSignal(rows: LossRow[], ownerName: string): StateStripSignal {
   };
 }
 
+/** КП-готовность как сигнал ленты (Ф5): export_ready/approval_pending/blocked → ok/warn/risk. */
+function proposalReadinessSignal(p: ProposalReadinessSummary, ownerName: string): StateStripSignal {
+  if (p.status === "export_ready") {
+    return {
+      key: "readiness",
+      label: STATE_STRIP_LABELS.readiness,
+      state: "КП готов к выгрузке",
+      tone: "ok",
+      reason: "Все критичные входы собраны, согласование цены/срока активно — можно выгружать Markdown/HTML.",
+      owner: ownerName,
+      date: null,
+    };
+  }
+  if (p.status === "approval_pending") {
+    return {
+      key: "readiness",
+      label: STATE_STRIP_LABELS.readiness,
+      state: "КП ждёт согласования",
+      tone: "warn",
+      reason: p.topBlocker ?? "Критичные входы есть, но нет активного согласования цены/срока.",
+      owner: ownerName,
+      date: null,
+    };
+  }
+  return {
+    key: "readiness",
+    label: STATE_STRIP_LABELS.readiness,
+    state: `КП заблокирован${p.blockerCount > 0 ? ` · ${p.blockerCount}` : ""}`,
+    tone: "risk",
+    reason: p.topBlocker ?? "Не хватает критичных входов для КП — экспорт жёстко заблокирован.",
+    owner: ownerName,
+    date: null,
+  };
+}
+
 /** Готовность: производная от риска / red-override / qualification / proposal-readiness. */
 function readinessSignal(
   deal: DealRow,
   snapshot: RiskScoreRow | null,
   ownerName: string,
+  proposal?: ProposalReadinessSummary | null,
 ): StateStripSignal {
   const overrides: RedOverride[] = parseOverrides(snapshot?.redOverridesJson);
   const isRed = deal.riskLevel === "red" || snapshot?.riskLevel === "red";
   const escalated = deal.status === "bad_fit_review" || deal.status === "risk_review";
+
+  // Красный риск/эскалация — приоритет безопасности (блокирует и путь КП). Иначе, если есть КП —
+  // показываем готовность КП (Ф5, REQ-GLOB-002). Без КП — прежняя логика риск/квалификация.
+  if (!(overrides.length > 0 || isRed || escalated) && proposal) {
+    return proposalReadinessSignal(proposal, ownerName);
+  }
 
   if (overrides.length > 0 || isRed || escalated) {
     const overrideText = overrides.length > 0 ? RED_OVERRIDE_LABELS[overrides[0]] : null;
@@ -235,13 +296,40 @@ function readinessSignal(
   };
 }
 
-/** Первый безопасный шаг: переиспользует nextStepHealth (Ф3) + proposedFirstStep. */
+/** Первый безопасный шаг: переиспределяет nextStepHealth (Ф3) + proposedFirstStep + путь к КП (Ф5). */
 function firstSafeStepSignal(
   deal: DealRow,
   health: NextStepHealth,
   ownerName: string,
+  proposal?: ProposalReadinessSummary | null,
 ): StateStripSignal {
   const owner = !isBlank(deal.nextStepOwner) ? deal.nextStepOwner! : ownerName;
+
+  // Просроченный обязательный шаг — самый срочный (время-критично), приоритет над путём к КП.
+  if (health.alert && health.alertKind === "overdue") {
+    return {
+      key: "first_safe_step",
+      label: STATE_STRIP_LABELS.first_safe_step,
+      state: "Просрочен",
+      tone: "warn",
+      reason: nextStepAlertText(health) ?? "Нужен безопасный следующий шаг (действие + owner + дата).",
+      owner,
+      date: deal.nextStepDueAt ?? null,
+    };
+  }
+
+  // КП не готов → следующий безопасный шаг = unblock-действие gate (Ф5): конкретнее, чем «назначь шаг».
+  if (proposal && proposal.status !== "export_ready" && proposal.nextAction) {
+    return {
+      key: "first_safe_step",
+      label: STATE_STRIP_LABELS.first_safe_step,
+      state: "Шаг к КП",
+      tone: "warn",
+      reason: proposal.nextAction,
+      owner,
+      date: deal.nextStepDueAt ?? null,
+    };
+  }
 
   if (health.required && health.satisfied) {
     return {
@@ -255,12 +343,13 @@ function firstSafeStepSignal(
     };
   }
 
+  // Недостающий обязательный шаг (не просрочен) — без пути к КП.
   if (health.alert) {
     return {
       key: "first_safe_step",
       label: STATE_STRIP_LABELS.first_safe_step,
-      state: health.alertKind === "overdue" ? "Просрочен" : "Не назначен",
-      tone: health.alertKind === "overdue" ? "warn" : "risk",
+      state: "Не назначен",
+      tone: "risk",
       reason: nextStepAlertText(health) ?? "Нужен безопасный следующий шаг (действие + owner + дата).",
       owner,
       date: deal.nextStepDueAt ?? null,
@@ -297,13 +386,13 @@ function firstSafeStepSignal(
  * Агрегирует уже посчитанные сигналы Ф3–Ф5; ничего не пишет в БД.
  */
 export function buildStateStrip(input: StateStripInput): StateStripSignal[] {
-  const { deal, ownerName, chaosRows, lossRows, riskSnapshot, health } = input;
+  const { deal, ownerName, chaosRows, lossRows, riskSnapshot, health, proposalReadiness } = input;
   return [
     processSignal(deal, ownerName),
     chaosSignal(chaosRows, ownerName),
     lossSignal(lossRows, ownerName),
-    readinessSignal(deal, riskSnapshot, ownerName),
-    firstSafeStepSignal(deal, health, ownerName),
+    readinessSignal(deal, riskSnapshot, ownerName, proposalReadiness),
+    firstSafeStepSignal(deal, health, ownerName, proposalReadiness),
   ];
 }
 

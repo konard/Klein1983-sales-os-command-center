@@ -33,7 +33,7 @@ entity-guard · `commitWrite` (write-helper) · privacy/redaction · envelope + 
 | Ф2 Согласования (queue + invalidate + протухание) | S3-APR-001/002 | AC6–AC7 ✅ | M4 (backlog 8) | ✅ 2026-06-04 (test 270/270, build ✓, smoke ✓) |
 | Ф3 Готовность + сборка КП | S3-PROP-001/002/003 | AC8–AC12 ✅ | M4 (backlog 9) | ✅ 2026-06-04 (test 295/295, build ✓, smoke ✓) |
 | Ф4 Выгрузка (Markdown/HTML + ExportLog) | S3-EXP-001 | AC13 ✅ | M4 (backlog 9) | ✅ 2026-06-04 (test 305/305, build ✓, smoke ✓) |
-| Ф5 Сквозной прогон + evidence + визуал | S3-QA-001/002 | AC14–AC15 + exit-gate | M4 close + R2 | ⬜ |
+| Ф5 Сквозной прогон + evidence + визуал | S3-QA-001/002 | AC14–AC15 + exit-gate ✅ | M4 close + R2 | ✅ 2026-06-04 (test 322/322, build ✓, smoke ✓, demo-readout) |
 
 > Правило середины-провала: застрял в таймбоксе → закоммить рабочее, заглуши зависящий контракт, выбери ветвь А/Б/В. **Точка безопасной остановки — граница Ф2** (ветвь Б, D-031). Контекст 40–60%.
 
@@ -178,10 +178,11 @@ entity-guard · `commitWrite` (write-helper) · privacy/redaction · envelope + 
 
 ---
 
-## Закрытие Sprint 3 (заполняется по факту)
-- **Статус AC:** AC1–AC15 — ⬜ (заполнить).
-- **Exit-gate M4 (Roadmap §9):** first demo slice зелёный; export blocked by missing/unapproved inputs; no external send path — ⬜.
-- **Тулчейн:** test _/_ · typecheck/lint/build · live-smoke — ⬜.
-- **Коммиты:** Ф1 … · Ф2 … · Ф3 … · Ф4 … · Ф5 … — ⬜.
-- **Ветвь исхода (Шаг 6.5):** ⬜ (А полная / Б остановка на Ф2 / В частичная).
-- **Handover / startup:** ⬜ в `plans/история/` + обновить `plans/sprint-roadmap-master.md` (S3).
+## Закрытие Sprint 3 ✅ (2026-06-04)
+- **Статус AC:** **AC1–AC15 — ✅ все закрыты** (Ф1 AC1–5 · Ф2 AC6–7 · Ф3 AC8–12 · Ф4 AC13 · Ф5 AC14–15).
+- **Exit-gate M4 (Roadmap §9):** ✅ first demo slice зелёный (`qa-flow-006-demo-slice`); export blocked by missing/unapproved inputs (`qa-export-003-005`/`qa-prop-001`); no external send path (`qa-no-external-send`). Non-waivable §11 `QA-RB-002/003/004/005/008` — ✅.
+- **Тулчейн:** test **322/322** · typecheck ✅ · lint ✅ · build ✅ · runtime-smoke ✅ (seed inserted=67, manifest=42).
+- **Коммиты:** Ф1 `f3db613` · Ф2 `6589304` · Ф3 `5573a60` · Ф4 `a5080eb` · Ф5 (этот коммит).
+- **Ветвь исхода (Шаг 6.5):** ✅ **А — полная активация** (R2 достигнут, экспорт КП работает).
+- **Handover / startup:** ✅ `plans/история/2026-06-04-handover-sprint-3-full-AC1-15-complete.md` + обновлён `plans/sprint-roadmap-master.md` (S3 ✅).
+- **Demo-readout / evidence:** `plans/qa-evidence/DEMO-READOUT-sprint-3.md` + `QA-FLOW-006.md`.

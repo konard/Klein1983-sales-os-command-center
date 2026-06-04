@@ -101,10 +101,10 @@
 - [x] `S3-EXP-001` — экспорт route: Markdown + HTML в файл ТОЛЬКО после прохождения readiness-gate; запись `ExportLog` + `AuditLog` + `AnalyticsEvent` с content-hash и safe summary; **нет внешней отправки** (только локальный файл + `sent_manually` маркер). PDF — отложен (Should), явный «PDF недоступен» warning.
 - _Зависит:_ Ф3 (gate), новая таблица `export_logs`. _Gate:_ `QA-FLOW-006`, `QA-EXPORT-001..005`, `QA-RB-003/004`, `AIG-EVAL-006`.
 
-### Ф5: Сквозной прогон + evidence + визуал/a11y + demo-readout — M4 close + R2
-- [ ] `S3-QA-001` — first demo slice E2E (`QA-FLOW-003..006` + `QA-EXPORT-001..005`) от ЧИСТОГО reset; evidence-записи (QA-evidence template); demo-readout для нетехнического стейкхолдера — нарратив «от сделки до КП» (Roadmap §7 шаги 1–10) + запись прогона.
-- [ ] `S3-QA-002` — accessibility/визуальный smoke новых экранов (письма/согласования/КП — плотно, без перекрытия/hero/LMS); keyboard-путь; подтверждение non-waivable «no external send» структурно (как `qa-no-external-send` Sprint 1).
-- [ ] Дополнить deal-core state-strip сигналом «готовность КП / следующий безопасный шаг к КП» (REQ-GLOB-002), переиспользуя `state-strip-model`.
+### Ф5: Сквозной прогон + evidence + визуал/a11y + demo-readout — M4 close + R2 — ✅ ЗАКРЫТА (2026-06-04)
+- [x] `S3-QA-001` — first demo slice E2E (`QA-FLOW-003..006` + `QA-EXPORT-001..005`) от ЧИСТОГО reset; evidence-записи (QA-evidence template); demo-readout для нетехнического стейкхолдера — нарратив «от сделки до КП» (Roadmap §7 шаги 1–10) + запись прогона.
+- [x] `S3-QA-002` — accessibility/визуальный smoke новых экранов (письма/согласования/КП — плотно, без перекрытия/hero/LMS); keyboard-путь; подтверждение non-waivable «no external send» структурно (как `qa-no-external-send` Sprint 1).
+- [x] Дополнить deal-core state-strip сигналом «готовность КП / следующий безопасный шаг к КП» (REQ-GLOB-002), переиспользуя `state-strip-model`.
 - _Зависит:_ Ф1–Ф4. _Gate:_ `QA-FLOW-003..006`, `QA-EXPORT-001..005`, `QA-RB-002..005/008`, accessibility; exit-gate Roadmap §9 (M4) + §11 non-waivable; demo-readout пакет.
 
 ## Режим исполнения (Шаг 4.0)
@@ -292,3 +292,48 @@ _Заполняется при закрытии каждой фазы: self-audi
 - Файл пишется локально в `data/exports/` (route) либо в переданный `exportDir` (тесты — tmp). Каталог не коммитится; внешней отправки нет (QA-RB-004).
 - `markProposalSentManually` ставит `proposalDrafts.status="sent_manually"` (free-text статус, без новой колонки/миграции); разрешён только при наличии успешной выгрузки (`succeeded` ExportLog).
 - Полный сквозной E2E «от сделки до КП» от чистого reset + demo-readout + a11y/визуал — Ф5 (AC14–AC15).
+
+---
+
+### Ф5 — Сквозной прогон + evidence + визуал/a11y + demo-readout · `S3-QA-001/002` · ✅ ЗАКРЫТА (2026-06-04)
+
+**Тикеты:** `S3-QA-001` (E2E demo slice + demo-readout + evidence), `S3-QA-002` (a11y/визуал smoke новых экранов + no-external-send), state-strip КП-сигнал (REQ-GLOB-002). **Закрывает:** **AC14–AC15 + сводный exit-gate M4**. **Код (новое):** `tests/qa-flow-006-demo-slice.test.ts` + `tests/qa-sprint3-a11y.test.tsx`; state-strip КП-сигнал в `src/deals/state-strip-model.ts` (`ProposalReadinessSummary` + enhance readiness/first_safe_step) + reader `summarizeReadiness`/`proposalReadinessForDeal` в `src/proposal/readiness-gate.ts` + проводка в `app/(app)/deals/[dealId]/page.tsx`; `plans/qa-evidence/DEMO-READOUT-sprint-3.md` + `QA-FLOW-006.md`.
+
+**Verification (3 шага):**
+1. **Типы/сборка/линт:** `npm run typecheck` — чисто; `npm run lint` — чисто; `npm run build` — успешно (маршруты без изменений; Ф5 — тесты + доменный сигнал + проводка страницы).
+2. **Тесты:** `npm run test:run` — **322/322 зелёные** (было 305; +17: `qa-flow-006-demo-slice` 9 [сквозной слайс 1–10], `qa-sprint3-a11y` 8 [письма/согласования smoke + state-strip КП-сигнал]). Прежние 305 не затронуты.
+3. **Runtime-smoke (`db:reset`→`db:seed`):** `inserted=67`, `manifest_checked=42`, идемпотентно. Сквозной слайс проходит от `resetDatabase`→`runSeed`: фундамент → письмо (sent_manual) → gate блокирует → approval-снимок → Markdown+HTML экспорт → журнал redacted.
+
+**Impact Analysis (4):**
+- **Что трогали:** 2 новых тест-файла (E2E + a11y); расширен `state-strip-model` (новый необязательный вход `proposalReadiness` + 2 сигнала учитывают путь к КП — обратная совместимость); reader в `readiness-gate` (read-only); проводка в deal-странице; 2 evidence-документа.
+- **Совместимость Sprint 0–3:** state-strip-сигнал — обратносовместимое расширение: без `proposalReadiness` поведение прежнее (все прежние state-strip тесты зелёные). reader `proposalReadinessForDeal` переиспользует `checkProposalReadiness` (Ф3) без записи в БД. E2E переиспользует сервисы Ф1–Ф4 как есть.
+- **Регрессии:** нет — 305 прежних зелёные. Порядок веток `first_safe_step` переставлен (overdue → КП → satisfied → missing) — поведение-сохраняющее без `proposalReadiness` (ветки взаимоисключающие); проверено `qa-cockpit-a11y` зелёным.
+- **Scope-контроль:** только сквозная проверка + сигнал готовности + evidence. НЕ затащены: Студия КП как экран (остаётся empty-state), PDF, live-AI, Today/Library/Manager-модули (M5–M7).
+
+**Статус AC14 ✅** (first demo slice зелёный от чистого reset, нарратив шаги 1–10 + demo-readout):
+- Сквозной E2E от `resetDatabase`→`runSeed` (без ручных правок БД) — `tests/qa-flow-006-demo-slice.test.ts` (фундамент chaos4-5/loss/risk → письмо sent_manual → gate blocked → approval-снимок снимает блок → Markdown+HTML экспорт → ExportLog/Audit/Analytics redacted с content-hash → раздельные source-метки). Demo-readout — `plans/qa-evidence/DEMO-READOUT-sprint-3.md`; evidence — `plans/qa-evidence/QA-FLOW-006.md`.
+
+**Статус AC15 ✅** (a11y/визуал smoke новых экранов + non-waivable no-external-send):
+- Структурный SSR-smoke — `tests/qa-sprint3-a11y.test.tsx`: экран писем (blocked-риск-коды видны, «отправляется вручную», нет hero/landing/LMS, нет внешних ссылок/mailto), экран согласований (статусы вкл. «истекло», счётчики, «ничего не отправляет наружу»), state-strip КП-сигнал (export_ready→«КП готов», blocked→«КП заблокирован»+«Шаг к КП»). No-external-send структурно — `qa-no-external-send` (весь `src`, включая Ф4-route) + render-level в новом smoke.
+
+**Статус state-strip КП-сигнал ✅** (REQ-GLOB-002):
+- `state-strip-model.ts` — `proposalReadinessSignal` (готовность КП в сигнале «Готовность») + ветка «Шаг к КП» в `firstSafeStepSignal`; reader `readiness-gate.ts` (`summarizeReadiness` + `proposalReadinessForDeal`, read-only); проводка `deals/[dealId]/page.tsx`. `tests/qa-sprint3-a11y.test.tsx`.
+
+---
+
+## Итог Sprint 3 (Шаг 6.5)
+
+**Статус AC:** **AC1–AC15 — ✅ все закрыты** (Ф1: AC1–5 · Ф2: AC6–7 · Ф3: AC8–12 · Ф4: AC13 · Ф5: AC14–15).
+
+**Exit-gate M4 (Roadmap §9) — ✅:** first demo slice зелёный от чистого reset (`qa-flow-006-demo-slice`); экспорт блокируется при недостающих/неодобренных входах (`qa-export-003-005`, `qa-prop-001`); пути внешней отправки нет (`qa-no-external-send` + render-level). Non-waivable §11: `QA-RB-002` (unsafe → blocked) ✅, `QA-RB-003` (нет входов → нет экспорта) ✅, `QA-RB-004` (no external send) ✅, `QA-RB-005` (нет silent overwrite) ✅, `QA-RB-008` (раздельные источники) ✅.
+
+**Тулчейн:** тесты **322/322** · typecheck ✅ · lint ✅ · build ✅ · runtime-smoke ✅ (seed inserted=67, manifest=42, идемпотентно).
+
+**Коммиты:** Ф1 `f3db613` · Ф2 `6589304` · Ф3 `5573a60` · Ф4 `a5080eb` · Ф5 (этот).
+
+**Ветвь исхода: А — полная активация.** AC1–AC15 ✅, first demo slice зелёный, экспорт КП работает → **R2 достигнут**. Дальше — Sprint 4 (M5: Today Cockpit / Knowledge Library baseline / Training Lab baseline).
+
+**Честные ограничения на выходе Sprint 3:**
+- **Студия КП как отдельный экран** — пока empty-state в навигации; сборка/gate/QA/экспорт КП работают через сервисы + route + сквозной слайс. Полноценный редактор секций КП — кандидат в Sprint 4/5.
+- **PDF-экспорт** — отложен (Should): явный «PDF недоступен».
+- Library — только seeded approved-заглушки (полный модуль = M5).

@@ -18,8 +18,9 @@ import { listChaosRows } from "../chaos/chaos-service";
 import { listLossRows } from "../loss/loss-service";
 import { latestRiskScore } from "../risk/risk-service";
 import { activeApprovalTypes } from "../approvals/approval-status";
+import type { ProposalReadinessSummary } from "../deals/state-strip-model";
 import { proposalDrafts } from "../db/schema";
-import { eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 
 export type ReadinessStatus = "export_ready" | "approval_pending" | "blocked";
 
@@ -176,4 +177,36 @@ export function checkProposalReadiness(
   };
 
   return evaluateReadiness(inputs);
+}
+
+/** Свернуть результат gate в сводку для state-strip (Ф5): верхний блокер + next safe step к КП. */
+export function summarizeReadiness(result: ReadinessResult): ProposalReadinessSummary {
+  const top = result.blockers[0] ?? null;
+  return {
+    status: result.status,
+    blockerCount: result.blockers.length,
+    topBlocker: top?.label ?? null,
+    nextAction: top?.unblock ?? null,
+  };
+}
+
+/**
+ * Сводка готовности КП для сделки (Ф5, REQ-GLOB-002) — для state-strip. Берёт ПОСЛЕДНИЙ КП сделки и
+ * прогоняет readiness-gate. null — если у сделки нет КП. Read-only; бросает EntityAccessError, если
+ * нет доступа к сделке (через checkProposalReadiness).
+ */
+export function proposalReadinessForDeal(
+  db: Db,
+  user: CurrentUser,
+  dealId: string,
+  now: string = new Date().toISOString(),
+): ProposalReadinessSummary | null {
+  const latest = db
+    .select({ id: proposalDrafts.id })
+    .from(proposalDrafts)
+    .where(eq(proposalDrafts.dealId, dealId))
+    .orderBy(desc(proposalDrafts.updatedAt), desc(proposalDrafts.id))
+    .all()[0];
+  if (!latest) return null;
+  return summarizeReadiness(checkProposalReadiness(db, user, latest.id, now));
 }

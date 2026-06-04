@@ -30,6 +30,7 @@ import { listLossRows } from "@/loss/loss-service";
 import { latestRiskScore } from "@/risk/risk-service";
 import { AssessmentView } from "@/assessment/assessment-view";
 import { AddChaosRow, AddLossRow, SaveRiskScore } from "@/assessment/assessment-forms";
+import { proposalReadinessForDeal } from "@/proposal/readiness-gate";
 import { listFollowUpDrafts } from "@/followup/followup-service";
 import { buildFollowUpView } from "@/followup/followup-view-model";
 import { FollowUpView } from "@/followup/followup-view";
@@ -118,6 +119,9 @@ export default async function DealDetailPage({
   const lossRowsList = listLossRows(db, user, dealId);
   const riskSnapshot = latestRiskScore(db, user, dealId);
 
+  // Sprint 3 / Ф5 (REQ-GLOB-002) — сводка готовности КП (read-only) для сигнала «путь к КП».
+  const proposalReadiness = proposalReadinessForDeal(db, user, dealId, new Date().toISOString());
+
   // Ф6 (AC13, REQ-GLOB-002) — агрегируем сигналы Ф3–Ф5 в state-strip заголовка сделки.
   const stateStrip = buildStateStrip({
     deal,
@@ -126,6 +130,7 @@ export default async function DealDetailPage({
     lossRows: lossRowsList,
     riskSnapshot,
     health,
+    proposalReadiness,
   });
 
   const assessmentSlot = (
