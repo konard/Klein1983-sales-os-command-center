@@ -46,9 +46,9 @@
 - [x] **AC3 (Ф2, контент входа).** Training-entry засидирован на **seeded training-контенте** (без зависимости от Knowledge Library / порядка 11): Day 1 / glossary check / скелет 30-day path + шаг readiness-exam (подмножество `REQ-TRAIN-001`). fixture-ID стабильны (manifest-parity, как Sprint 0 AC2). _Проверка:_ `QA-TRAIN-001` (subset). _Тикет:_ `S1-TE-002`. _Зависит:_ Ф1, `S0-FND-004`.
 - [x] **AC4 (Ф2, active-check).** Завершение Day-1 онбординга требует **активной проверки** (glossary-check + readiness-exam пройден; шире — quiz / work product / manager-review) — **чтение НЕ завершает** (`REQ-TRAIN-002`). Успешное прохождение **выставляет `onboarding_completed = true`** (открывает гейт AC5). _Проверка:_ `QA-TRAIN-002` (passive completion forbidden — negative). _Тикет:_ `S1-TE-002`.
 - [x] **AC5 (Ф2, мягкий onboarding-гейт + анти-LMS).** Гейт = **boolean `onboarding_completed`** (НЕ числовой порог, S1-DEC-001): пока `false` — допуск к ежедневной работе со сделками ограничен (редирект на `/training`, AC2); разовое прохождение Day-1 (AC4) открывает доступ навсегда. **Readiness-score** считается и показывается **по компонентам** (pain discovery / loss / clarity / safety / next step / handoff) как **коучинговый/advisory сигнал** менеджеру и Head — **НЕ** повторно блокирует дневную работу после онбординга (`REQ-TRAIN-003/004` subset). Экран «Обучение» — Editorial Growth OS, **без LMS-дрейфа** — явные negative-критерии: нет модульного дерева (простой список, одна задача на экран), нет progress-bar/completion-badge/gamification, нет игровой лексики/«спарринга», есть editorial-токены (serif-заголовок дня, белый/золото); ядро остаётся Deal OS (`REQ-GLOB-001`). _Проверка:_ `QA-TRAIN-003` (rubric), negative: `onboarding_completed = false` → доступ ограничен, после прохождения → открыт; визуальная проверка «no LMS drift» по перечисленным критериям. _Тикет:_ `S1-TE-003`. _Зависит:_ Ф2.
-- [ ] **AC6 (Ф3, deal baseline).** Deals list/detail: Sales видит **свои** seed-сделки; Head — все; Delivery — только permission-limited состояние (переиспользует entity-guard Sprint 0, server-side). _Проверка:_ `QA-DEAL-001`, `QA-SEC-001`. _Тикет:_ `S1-DEAL-002`. _Зависит:_ Ф1, `S0-FND-003`.
-- [ ] **AC7 (Ф3, поля сделки).** Контакты + ядро карточки: owner, economic buyer, champion, ICP/source/stage/status, score-плейсхолдеры, readiness-статус — рендерятся и сохраняются через central write helper. _Проверка:_ `QA-DEAL-001`. _Тикет:_ `S1-DEAL-004`. _Зависит:_ Ф3 (AC6).
-- [ ] **AC8 (Ф3, stage + next-step gate).** Stage/status-переходы валидируют гейты; **здоровой активной сделке обязателен next step (действие + owner + дата) или алерт**; каждая мутация пишет AuditLog + AnalyticsEvent (`deal_stage_changed`, `next_step_updated`) через central write helper Sprint 0. _Проверка:_ `QA-DEAL-008/009`, `QA-AUDIT-004`. _Тикет:_ `S1-DEAL-003`. _Зависит:_ Ф3 (AC6), `S0-FND-008`.
+- [x] **AC6 (Ф3, deal baseline).** Deals list/detail: Sales видит **свои** seed-сделки; Head — все; Delivery — только permission-limited состояние (переиспользует entity-guard Sprint 0, server-side). _Проверка:_ `QA-DEAL-001`, `QA-SEC-001`. _Тикет:_ `S1-DEAL-002`. _Зависит:_ Ф1, `S0-FND-003`.
+- [x] **AC7 (Ф3, поля сделки).** Контакты + ядро карточки: owner, economic buyer, champion, ICP/source/stage/status, score-плейсхолдеры, readiness-статус — рендерятся и сохраняются через central write helper. _Проверка:_ `QA-DEAL-001`. _Тикет:_ `S1-DEAL-004`. _Зависит:_ Ф3 (AC6).
+- [x] **AC8 (Ф3, stage + next-step gate).** Stage/status-переходы валидируют гейты; **здоровой активной сделке обязателен next step (действие + owner + дата) или алерт**; каждая мутация пишет AuditLog + AnalyticsEvent (`deal_stage_changed`, `next_step_updated`) через central write helper Sprint 0. _Проверка:_ `QA-DEAL-008/009`, `QA-AUDIT-004`. _Тикет:_ `S1-DEAL-003`. _Зависит:_ Ф3 (AC6), `S0-FND-008`.
 
 **Группа M3 (Ф4–Ф6) — только ветвь Б (при А → Sprint 2):**
 
@@ -96,11 +96,11 @@
 - [x] `S1-TE-003` — readiness-гейт как условие допуска к Deal Workspace + объяснимый readiness-score; экран Editorial Growth OS, анти-LMS.
 - _Зависит:_ Ф1, `S0-FND-004` (seed). _Gate:_ `QA-TRAIN-001/002/003` (subset), negative readiness-гейт, «no LMS drift». **Итог:** test 113/113, build ✓, runtime-smoke ✓.
 
-### Ф3: Deal baseline + stage/next-step gates — M2  ← точка сплита (ветвь А)
-- [ ] `S1-DEAL-002` — deals list/detail + permissions (Sales own / Head all / Delivery limited).
-- [ ] `S1-DEAL-004` — контакты + поля карточки сделки.
-- [ ] `S1-DEAL-003` — stage/status gates + обязательный next step (action/owner/date) + audit/analytics.
-- _Зависит:_ Ф1, `S0-FND-003`, `S0-FND-008`. _Gate:_ `QA-DEAL-001/008/009`, `QA-SEC-001`, `QA-AUDIT-004`.
+### Ф3: Deal baseline + stage/next-step gates — M2  ← точка сплита (ветвь А) ✅ ЗАКРЫТА (2026-06-04, см. Итог 4.2)
+- [x] `S1-DEAL-002` — deals list/detail + permissions (Sales own / Head all / Delivery limited).
+- [x] `S1-DEAL-004` — контакты + поля карточки сделки.
+- [x] `S1-DEAL-003` — stage/status gates + обязательный next step (action/owner/date) + audit/analytics.
+- _Зависит:_ Ф1, `S0-FND-003`, `S0-FND-008`. _Gate:_ `QA-DEAL-001/008/009`, `QA-SEC-001`, `QA-AUDIT-004`. **Итог:** test 135/135, build ✓, runtime-smoke ✓.
 
 ### Ф4: Discovery + детерминированный review_call + confirm/edit/reject — M3
 - [ ] `S1-DEAL-005` — discovery-заметка как недоверенный вход + privacy-класс + injection-маркер.
@@ -244,3 +244,35 @@ _Заполняется при закрытии каждой фазы: self-audi
 - **Гейт = boolean, разовый, не блокирует после онбординга** ✅ — `onboarding-gate.ts:37` (после true → `needsOnboarding=false`); runtime-smoke: после зачёта `/today`→200.
 - **Readiness объясним по 6 компонентам как коучинговый сигнал** ✅ — `readiness-model.ts:47` (`buildReadinessView`, `advisory:true:55`, sparse-state `:54`), компоненты `content.ts:222`; экран — `training-view.tsx:90-95` («коучинговый сигнал», «не блокирует»).
 - **Экран Editorial Growth OS, no LMS drift** ✅ — `training-view.tsx`: serif-заголовок дня (`:37` WorkspaceHeader h1, `:45/:67/:90` h2 font-serif), плоский 30-day список (`:70` `<ol data-path="30day">`, без дерева), нет progress-bar/badge/геймификации/игровой лексики, одна задача на экран. Rubric — `tests/qa-train-003.test.tsx` (6 компонент-меток, negative-критерии, один h1, нет вложенных списков).
+
+### Ф3 — Deal baseline + stage/next-step gates · `S1-DEAL-002/004/003` · ✅ ЗАКРЫТА (2026-06-04)
+
+**Тикеты:** `S1-DEAL-002` (list/detail + permissions), `S1-DEAL-004` (контакты + поля карточки), `S1-DEAL-003` (stage/status gates + обязательный next step). **Закрывает:** **AC6–AC8**. **Код:** `deal-os/src/deals/*` + `src/app/(app)/deals/{page.tsx,[dealId]/page.tsx}` + `src/app/api/deals/[dealId]/route.ts`.
+
+**Verification (3 шага):**
+1. **Типы/сборка:** `npm run typecheck` — чисто; `npm run build` — успешно (Turbopack), добавлены маршруты `/deals`, `/deals/[dealId]`, `/api/deals/[dealId]`. `npm run lint` — чисто.
+2. **Тесты:** `npm run test:run` — **135/135 зелёные** (было 113; +22: `qa-deal-001` 7 = access-фильтр+поля+SSR-snapshot, `qa-deal-008` 8 = gate-таблица+changeDealStage, `qa-deal-009` 7 = next-step health+setDealNextStep). Sprint-0/Ф1/Ф2 тесты не затронуты.
+3. **Runtime-smoke (`next start` + seed):** список — owner видит свои (`/deals`→200, «Досье сделок», overdue-алерт), Head видит все (Поток заявок присутствует), Delivery → permission-limited («Доступ ограничен», **0 утечки** контента чужих сделок), Content — пусто. Деталь — owner/Head→200; Delivery→**404** (entity-guard); `user_sales_other` (не онбордён)→**307 `/training`** (onboarding-гейт имеет приоритет над entity — корректно, AC2). Мутации PATCH `/api/deals/:id`: next-step неполный→**422**, полный→**200**+auditId; stage forward с невыполненным гейтом→**409 blocked** (данные не изменены), смена статуса→**200**; Delivery edit→**404**. Аудит/аналитика записаны: `deal.update_next_step`→`next_step_updated`, `deal.change_stage`→`deal_stage_changed`; **raw PII в логах = 0** (blocked-переход не оставил логов).
+
+**Impact Analysis (4):**
+- **Что трогали:** новый доменный слой `src/deals/` (чистая логика `deal-model`/`deal-access`/`stage-gates`/`next-step`/`deal-service` + презентация `deals-list-view`/`deal-detail-view` + клиентские острова `deal-stage-form`/`deal-next-step-form`); страницы `(app)/deals/page.tsx` (placeholder→список) и `(app)/deals/[dealId]/page.tsx` (новая); API `api/deals/[dealId]/route.ts` (PATCH, dispatch по `op`).
+- **Совместимость Sprint 0/Ф1:** ПЕРЕИСПОЛЬЗОВАНЫ без правок entity-guard (`canViewDeal`/`canEditDeal`), central write helper (`commitWrite`), route-guard, current-user, доменная schema (`deals`/`contacts` — все поля AC7 уже были в `S0-FND-003`, **миграция не нужна**). Все мутации — только через `commitWrite` (validate→redact→tx→audit→analytics).
+- **Регрессии:** нет — `/deals` placeholder заменён; 113 прежних тестов зелёные без изменений; build-маршрутов не убыло.
+- **Scope-контроль:** только deal baseline + стадии/next-step. НЕ затащены: discovery/`review_call` (Ф4), Chaos/Loss/Risk CRUD (Ф5 — но гейт presale_scoping ЧИТАЕТ их счётчики из уже существующих таблиц), state-strip/E2E (Ф6). Внешних отправок нет (PATCH пишет только в свою БД, AC15 non-waivable). Live-AI нет.
+
+**Статус AC6 ✅** (server-side permission-filtered list/detail):
+- **Sales свои / Head все / Delivery+Content permission-limited** ✅ — `deal-access.ts:18` (`scope`), `:47` (`listVisibleDeals`, server-side where + defense-in-depth `canViewDeal`), `:39` (`hasDealListAccess`). Страница списка — `(app)/deals/page.tsx:19` (нет доступа → `DealsPermissionLimited`). negative — `tests/qa-deal-001.test.tsx` + runtime (Delivery 0-утечка).
+- **Деталь уважает entity-guard (приватность 404)** ✅ — `deal-access.ts:78` (`loadVisibleDeal` → null если нет доступа/нет сделки), `(app)/deals/[dealId]/page.tsx:47` (`notFound()`); runtime Delivery→404. Переиспользует `QA-SEC-001` (entity-guard).
+
+**Статус AC7 ✅** (контакты + ядро карточки через central write helper):
+- **Ядро полей карточки рендерится** ✅ — `deal-detail-view.tsx:63` (sticky header §5.2: company/ICP/source/stage/status, owner/economic buyer/champion, qualification score, risk, next step owner+дата, readiness, флаги unsafe/bad-fit) + секция «Контакты» (economic buyer/champion/ЛПР-бейджи). Табы §5.2 — `deal-detail-view.tsx:16` (`DEAL_TABS`, Overview активен, остальные S2-placeholder).
+- **Сохранение через central write helper** ✅ — `deal-service.ts:229` (`updateDealCardFields`), `:145` (`setDealNextStep`), `addDealContact` — все через `commitWrite` (audit+analytics). Записи `tests/qa-deal-009.test.ts` + runtime auditId.
+
+**Статус AC8 ✅** (stage/next-step gates + audit/analytics):
+- **Stage-гейты (§10.1)** ✅ — `stage-gates.ts:44` (`STAGE_GATES` таблица: qualification/discovery_meeting/presale_scoping/proposal), `:123` (`evaluateStageTransition` — forward с blockers → `allowed:false`; warnings разрешают; назад/в ту же — без блока). `deal-service.ts:60` (`changeDealStage` — blocked → НЕ пишет). `tests/qa-deal-008.test.ts` + runtime 409.
+- **Обязательный next step или алерт (REQ-DEAL-009)** ✅ — `next-step.ts:37` (`nextStepHealth` — здоровой активной нужны action+owner+date; missing/overdue → alert; неактивная → не требуется). Алерт в карточке `deal-detail-view.tsx:130` (`data-alert="next-step"`) и в списке. `setDealNextStep` отклоняет неполный ввод. `tests/qa-deal-009.test.ts`.
+- **Каждая мутация → AuditLog + AnalyticsEvent** ✅ — `deal-service.ts:107` (`deal_stage_changed`), `:186` (`next_step_updated`), все через `commitWrite` (`QA-AUDIT-004` write-helper). runtime: 2 audit-строки + 2 события, blocked-переход логов не оставил, raw PII = 0.
+
+**Заметки/честные ограничения Ф3:**
+- `deal_opened`-событие (QA-хук REQ-DEAL-001) **не эмитится** в Ф3 — это read-аналитика уровня Today/Sprint 2; AC6 закрыт по списку/детали/permissions+snapshot, без логирования на каждый SSR-рендер. Зафиксировано как осознанный перенос в Sprint 2.
+- Presale/proposal-гейты читают счётчики Chaos/Loss/Risk из существующих таблиц схемы; полноценный CRUD этих сущностей — Ф5 (Sprint 2). Гейт корректен на текущих данных (seed `deal_manual_chaos_high` имеет chaos-строку).
