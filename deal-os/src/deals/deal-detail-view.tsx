@@ -22,6 +22,7 @@ const DEAL_TABS = [
   { key: "manual-chaos", label: "Ручной хаос", active: true, href: "#manual-chaos" },
   { key: "loss-map", label: "Карта потерь", active: true, href: "#loss-map" },
   { key: "risk", label: "Риск", active: true, href: "#risk" },
+  { key: "follow-up", label: "Письма", active: true, href: "#follow-up" },
 ];
 
 function Field({ label, value }: { label: string; value: React.ReactNode }) {
@@ -52,6 +53,7 @@ export function DealDetailView({
   nextStepEditorSlot,
   discoverySlot,
   assessmentSlot,
+  followUpSlot,
 }: {
   deal: DealRow;
   ownerName: string;
@@ -65,6 +67,8 @@ export function DealDetailView({
   discoverySlot?: React.ReactNode;
   /** Ф5 — Manual Chaos / Loss Map / Risk (S1-DEAL-006/007/008). */
   assessmentSlot?: React.ReactNode;
+  /** Sprint 3 / Ф1 — письма-напоминания (draft-only, S3-FU-001). */
+  followUpSlot?: React.ReactNode;
 }) {
   const alert = nextStepAlertText(health);
   const badFit = deal.status === "bad_fit_review";
@@ -226,6 +230,9 @@ export function DealDetailView({
 
       {/* Manual Chaos / Loss Map / Risk (Ф5, S1-DEAL-006/007/008). */}
       {assessmentSlot}
+
+      {/* Письма-напоминания (Sprint 3 / Ф1, S3-FU-001) — только черновики, без внешней отправки. */}
+      <div id="follow-up">{followUpSlot}</div>
     </div>
   );
 }

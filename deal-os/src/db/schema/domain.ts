@@ -349,3 +349,65 @@ export const approvals = sqliteTable(
     index("idx_approvals_type_status").on(t.approvalType, t.status),
   ],
 );
+
+/** follow_up_drafts (S3-FU-001, Sprint 3 / M4) — черновики писем-напоминаний. ТОЛЬКО черновики:
+ *  внешней отправки нет (QA-RB-004), пользователь шлёт сам и помечает sent_manually (REQ-FU-002).
+ *  Контент по REQ-FU-001 (summary, 2-4 боли/потери, agreed/open, next step, client asks, owner/date,
+ *  send timing). cadence_stage (REQ-FU-004): day_0|day_2_3|day_7|overdue|dormant → обновляет
+ *  deals.follow_up_status. unsafe_promise_status (REQ-FU-003): unchecked|clear|approval_required|blocked. */
+export const followUpDrafts = sqliteTable(
+  "follow_up_drafts",
+  {
+    id: text("id").primaryKey(),
+    dealId: text("deal_id")
+      .notNull()
+      .references(() => deals.id),
+    ownerUserId: text("owner_user_id").references(() => users.id),
+    cadenceStage: text("cadence_stage").notNull().default("day_0"), // day_0|day_2_3|day_7|overdue|dormant
+    anchorAt: text("anchor_at"), // точка отсчёта ритма (последний контакт / due) — для cadence
+    summary: text("summary"),
+    painsLossesJson: text("pains_losses_json"), // 2-4 боли/потери (REQ-FU-001)
+    agreedItemsJson: text("agreed_items_json"),
+    openItemsJson: text("open_items_json"),
+    nextStep: text("next_step"),
+    clientAsksJson: text("client_asks_json"),
+    ownerName: text("owner_name"),
+    dueDate: text("due_date"),
+    sendTiming: text("send_timing"),
+    status: text("status").notNull().default("draft"), // draft|reviewed|sent_manually
+    unsafePromiseStatus: text("unsafe_promise_status").notNull().default("unchecked"), // unchecked|clear|approval_required|blocked
+    unsafeRiskCodesJson: text("unsafe_risk_codes_json"),
+    aiActionLogId: text("ai_action_log_id"),
+    sentManuallyAt: text("sent_manually_at"),
+    privacyClass: text("privacy_class").notNull().default("client_confidential"),
+    createdAt: text("created_at").notNull().default(now),
+    updatedAt: text("updated_at").notNull().default(now),
+  },
+  (t) => [
+    index("idx_follow_ups_deal").on(t.dealId),
+    index("idx_follow_ups_status").on(t.status),
+    index("idx_follow_ups_cadence").on(t.cadenceStage),
+  ],
+);
+
+/** export_logs (S3-EXP-001, Sprint 3 / M4) — журнал выгрузок КП. Заводится в Ф0/Ф1, логика — Ф4.
+ *  Запись только локальная (файл) — внешней отправки нет (QA-RB-004). Хранит content_hash + safe
+ *  summary блокеров, а не сырьё (§18). status: succeeded|blocked. */
+export const exportLogs = sqliteTable(
+  "export_logs",
+  {
+    id: text("id").primaryKey(),
+    proposalId: text("proposal_id").references(() => proposalDrafts.id),
+    dealId: text("deal_id").references(() => deals.id),
+    format: text("format").notNull(), // markdown|html
+    status: text("status").notNull(), // succeeded|blocked
+    contentHash: text("content_hash"),
+    blockersSummary: text("blockers_summary"),
+    exportedByUserId: text("exported_by_user_id").references(() => users.id),
+    createdAt: text("created_at").notNull().default(now),
+  },
+  (t) => [
+    index("idx_export_logs_proposal").on(t.proposalId),
+    index("idx_export_logs_deal").on(t.dealId),
+  ],
+);

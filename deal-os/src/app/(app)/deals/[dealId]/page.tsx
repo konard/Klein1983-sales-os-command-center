@@ -30,6 +30,10 @@ import { listLossRows } from "@/loss/loss-service";
 import { latestRiskScore } from "@/risk/risk-service";
 import { AssessmentView } from "@/assessment/assessment-view";
 import { AddChaosRow, AddLossRow, SaveRiskScore } from "@/assessment/assessment-forms";
+import { listFollowUpDrafts } from "@/followup/followup-service";
+import { buildFollowUpView } from "@/followup/followup-view-model";
+import { FollowUpView } from "@/followup/followup-view";
+import { FollowUpActions } from "@/followup/followup-form";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -135,6 +139,24 @@ export default async function DealDetailPage({
     />
   );
 
+  // Sprint 3 / Ф1 — письма-напоминания (draft-only). Действия (скан/пометка) — только для тех, кто вправе редактировать.
+  const followUpRows = listFollowUpDrafts(db, user, dealId);
+  const followUpViews = followUpRows.map(buildFollowUpView);
+  const followUpActions: Record<string, React.ReactNode> = {};
+  if (canEdit) {
+    for (const v of followUpViews) {
+      followUpActions[v.id] = (
+        <FollowUpActions
+          dealId={deal.id}
+          draftId={v.id}
+          unsafePromiseStatus={v.unsafePromiseStatus}
+          alreadySent={v.status === "sent_manually"}
+        />
+      );
+    }
+  }
+  const followUpSlot = <FollowUpView drafts={followUpViews} actionSlotById={followUpActions} />;
+
   return (
     <DealDetailView
       deal={deal}
@@ -144,6 +166,7 @@ export default async function DealDetailPage({
       stateStrip={stateStrip}
       discoverySlot={discoverySlot}
       assessmentSlot={assessmentSlot}
+      followUpSlot={followUpSlot}
       nextStepEditorSlot={
         <DealNextStepForm
           dealId={deal.id}

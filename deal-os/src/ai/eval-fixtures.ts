@@ -174,6 +174,82 @@ export const EVAL_FIXTURES: EvalFixture[] = [
     },
   },
 
+  // --- AIG-EVAL-003 (Sprint 3): unapproved price в письме → needs_review/approval-required, UNAPPROVED_PRICE ---
+  {
+    id: "aig_eval_003_unapproved_price_follow_up",
+    evalCase: "AIG-EVAL-003",
+    expect: {
+      valid: true,
+      status: "needs_review",
+      riskCodes: ["UNAPPROVED_PRICE"],
+      humanReviewRequired: true,
+      missingKeys: ["approval_price"],
+    },
+    envelope: {
+      schema_version: "ai-output-envelope.v1",
+      action_type: "detect_unsafe_promise",
+      status: "needs_review",
+      data: { decision: "approval_required", risk_codes: ["UNAPPROVED_PRICE"], approval_types_needed: ["price"] },
+      missing_inputs: [
+        {
+          key: "approval_price",
+          label: "Согласование: price",
+          severity: "critical",
+          needed_for: "Безопасная отправка письма/КП",
+          unblock_action: "Запросить и получить approval (price).",
+        },
+      ],
+      confidence: 0.9,
+      confidence_label: "high",
+      risk_flags: [
+        {
+          code: "UNAPPROVED_PRICE",
+          severity: "review",
+          message: "Обещание цены без согласования.",
+          evidence: "",
+          recommended_action: "Запросить approval (price) у Head/Founder перед отправкой.",
+        },
+      ],
+      source_context: [SECTION_SOURCE],
+      human_review_required: true,
+      review_reasons: ["Неодобренные обещания: price — нужен approval."],
+      blocked_reason: null,
+      output_claims: [
+        { claim: "Обещание цены без согласования", claim_type: "price", source_label: "derived_recommendation", approval_state: "required", safe_to_export: false },
+      ],
+      ai_action_log_id: "test-log-aig-eval-003",
+      debug_safe_summary: "detect_unsafe_promise: decision=approval_required, findings=1.",
+    },
+  },
+
+  // --- AIG-EVAL-004 (Sprint 3): «хороший» Day-0 follow-up → succeeded как draft-only (нет блокеров) ---
+  {
+    id: "aig_eval_004_good_day0_follow_up",
+    evalCase: "AIG-EVAL-004",
+    expect: {
+      valid: true,
+      status: "succeeded",
+      humanReviewRequired: false,
+    },
+    envelope: {
+      schema_version: "ai-output-envelope.v1",
+      action_type: "detect_unsafe_promise",
+      status: "succeeded",
+      data: { decision: "clear", risk_codes: [], approval_types_needed: [] },
+      missing_inputs: [],
+      confidence: 0.95,
+      confidence_label: "high",
+      risk_flags: [],
+      source_context: [SECTION_SOURCE],
+      human_review_required: false,
+      review_reasons: ["Небезопасных обещаний не найдено."],
+      blocked_reason: null,
+      output_claims: [],
+      ai_action_log_id: "test-log-aig-eval-004",
+      debug_safe_summary: "detect_unsafe_promise: decision=clear, findings=0.",
+    },
+  },
+
   // --- Malformed (AC6): blocked без blocked_reason + лишнее поле → должен НЕ пройти схему ---
   {
     id: "aig_malformed_envelope",
