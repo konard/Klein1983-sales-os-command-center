@@ -14,6 +14,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest",
     "test:run": "vitest run --passWithNoTests",
+    "eval": "vitest run tests/s5-eval-release-blocking.test.ts tests/s5-golden-21.test.ts tests/s5-neg-suite.test.ts tests/s5-eval-runner.test.ts tests/aig-eval-001.test.ts tests/aig-eval-003-004.test.ts tests/aig-eval-005-008.test.ts tests/aig-eval-010.test.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/db/migrate.ts",
     "db:reset": "tsx src/db/reset.ts",

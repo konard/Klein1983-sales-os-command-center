@@ -1,0 +1,202 @@
+<!-- Статус валидации: ПРОЙДЕНА (КвантЛаб Step 3 — challenge loop 3.2 + pre-mortem 3.3 + review 3.4). Детальный план Sprint 5 / M6. Реализация — ТОЛЬКО по запуску фазы владельцем. -->
+# Sprint 5 — Supervised AI за флагом + полный eval runner (C/D)
+
+**Майлстоун:** M6 · **Релиз:** R3 (часть — живой ИИ-слой поверх operating cockpit) · **Backlog (Functional §16):** 13 (AI route integration pass).
+**Источники канона:** Roadmap §4 (M6 deliverable), §5 (R3), §9 (M6 exit-gate), §10 (AI eval runner C/D/E + release-blocking minimum), §11 (non-waivable); Functional §10 (REQ-AI-001..010), §5 (REQ-TC-006), §11 (REQ-TRAIN-003/006), §12 (REQ-LIB), §16.1 (backlog 13); AI Guardrails §7.1 (envelope), §9 (prompt/context boundaries), §10 (confidence), §11 (missing input), §12-§13 (risk/unsafe), §14 (blocked vs review), §16 (human confirmation), §17 (AIActionLog), §18 (redaction), §19 (prompt injection), §20 (AIG-EVAL), §21 (Golden 21.1..21.3), §22 (AIG-NEG), §23 (implementation sequencing); Execution Pack §6.2 (M6 dependency board), §8 (QA-evidence template).
+**Решения kickoff:** [S5-DEC-001](decisions/S5-DEC-001-sprint-5-kickoff.md) — OpenAI первым, ключи локально (D-037) · этапы C+D целиком (D-038) · закрываем долг №3 негативного набора (D-039) · флаг на каждое действие, OFF по умолчанию (D-040). Опора: [S1-DEC-001](decisions/S1-DEC-001-sprint-1-kickoff.md) (D-020 — универсальный adapter, envelope-канон).
+
+## Задача
+Впервые подключить **живую модель (OpenAI) — за рубильником, выключенным по умолчанию** — поверх уже готовых детерминированных конвертов, так, чтобы живой вывод **физически не мог обойти ни одну проверку безопасности**. Параллельно довести «автоматический экзамен для ИИ» (eval runner) до полного набора: golden + negative как настоящие автотесты, релиз-блокирующие проверки зелёные **без** живой модели. Это переход «ИИ-подделка по правилам» → «supervised живой ИИ под guard'ами», конец M6.
+
+## Три non-waivable правила этого блока (exit-gate M6, Roadmap §9 + §11)
+1. **Живой ИИ не обходит ни один guard.** Любой вывод (живой ИЛИ детерминированный) проходит `validateEnvelope` + серверные пост-проверки (unsafe-promise scan, injection-scan, approval-gate, redaction, «нет внешней отправки»); malformed/policy-invalid → `validation_failed`, до UI не доходит. Guard'ы серверные, провайдер-независимы. _Roadmap §9 (M6: «live adapter does not bypass deterministic gates»), REQ-AI-001/004._
+2. **Релиз-гейт детерминированный и провайдер-независимый.** CI гоняется при флаге **OFF**; релиз-блокирующие eval/golden/negative зелёные без живой модели. _Roadmap §9/§10._
+3. **Флаг живого ИИ OFF по умолчанию; ключи только локально (Канал 3).** При OFF — ноль внешних вызовов, ключ не нужен; ключ в git/облако/CI не попадает. _S5-DEC-001 D-037/D-040._
+> Плюс наследуемые non-waivable (регрессия в Ф5): `QA-RB-001` (injection), `QA-RB-002` (unsafe promise), `QA-RB-004` (нет внешних отправок), `QA-RB-005` (нет тихой перезаписи/авто-одобрения), `QA-RB-006` (redaction в логах), `QA-RB-008` (разделение источников факт/допущение/рекомендация).
+
+## ✅ Развилки kickoff — ЗАКРЫТЫ (2026-06-04, [S5-DEC-001](decisions/S5-DEC-001-sprint-5-kickoff.md))
+- **Провайдер первым + ключи** → **OpenAI; ключи локально** (D-037): adapter провайдер-нейтрален; на API уходит только redacted/permission-filtered контекст, сырьё — никогда; OFF → вызова нет.
+- **Объём eval runner** → **вариант А — C+D целиком** (D-038): полный golden+negative (этап C = жёсткий гейт) + живой OpenAI-adapter за флагом для всех 8 действий (этап D) + хук этапа E.
+- **Долг №3 Sprint 0** → **вариант А — закрываем** (D-039): негативные наборы `AIG-NEG-001..006/010..015/020..023` автоматизированы (часть этапа C, обязательны для гейта).
+- **Флаг живого ИИ** → **вариант Б — на каждое действие, OFF** (D-040): гранулярно под мастер-переключателем; CI всегда OFF; live ON только локально.
+
+## Что переиспользуем (НЕ переписываем) — наследие Sprint 0–4
+| Готовое | Где | Как используем в Sprint 5 |
+|---|---|---|
+| **envelope-валидатор** (провайдер-нейтральный канон §7.1) | `deal-os/src/ai/envelope.ts` | единый контракт выхода ЛЮБОГО адаптера (детерм. и живого); пост-валидация после модели |
+| **eval-harness + eval-fixtures** (load/validate/pass-fail) | `src/ai/eval-harness.ts`, `eval-fixtures.ts` | расширяем до полного набора C (golden+negative), НЕ переписываем каркас |
+| **детерминированные «адаптеры B»** (review_call, detect_unsafe_promise, unsafe-promise-scan, roleplay-scorer) | `src/ai/review-call.ts`, `detect-unsafe-promise.ts`, `unsafe-promise-scan.ts`, `src/training/roleplay-scorer.ts` | становятся «детерминированной веткой» за швом адаптера (default при OFF) |
+| **injection-scan** (server pre-detect §19) | `src/discovery/injection-scan.ts` | пред-детект инъекций в недоверенном тексте — до и после модели |
+| **AIActionLog write helper** (redacted, для каждой попытки) | `src/ai/ai-action-log.ts` | лог для каждого живого вызова (включая blocked/validation_failed), prompt version ID, без сырья |
+| **privacy/redaction** | `src/privacy/redaction.ts` | весь контекст в модель и все логи — redacted; raw off |
+| **entity/route-guard** | `src/auth/` | context-assembler фильтрует контекст по правам actor (REQ-AI-008); живой вызов не расширяет доступ |
+| **approval-service + предикат «активный approval»** | `src/approvals/approval-service.ts`, `approval-status.ts` | пост-проверка обещаний/одобрений на живом выводе (как на детерм.) |
+| **commitWrite** (validate→redact→tx→audit→analytics) | `src/data/write-helper.ts` | все мутации от ИИ-действий + analytics-события (ai_action_completed/blocked/confirmed/rejected) |
+| **state-strip-model / readiness / follow-up cadence / library-service (approved-source guard)** | `src/deals/`, `src/training/`, `src/followup/`, `src/library/` | источники для context-assembler и новых живых действий (recommend_next_step, suggest_offer, roleplay) |
+| **Новое** | — | adapter-seam (интерфейс `AIAdapter`) · context-assembler · OpenAI live-adapter (за флагом) · feature-flag модуль · полный eval-runner C · UI-состояния blocked/needs_review/low_confidence/approval_required |
+
+## Acceptance criteria (Sprint 5 / M6)
+Каждый AC — со строкой «Проверка» (QA/REQ/eval). Коды только внутри файла.
+
+**Eval runner C + закрытие долга №3 (Ф1):**
+- **AC1.** Релиз-блокирующие eval автоматизированы и зелёные на детерминированных адаптерах: `AIG-EVAL-001/003/005/006/007/008/012`. _Проверка: Roadmap §10 (release-blocking minimum), §20._
+- **AC2.** Golden-снимки `21.1` (unsafe promise block), `21.2` (prompt injection в discovery), `21.3` (proposal missing inputs) как property-тесты (наличие свойств/статуса/флагов, НЕ точная проза). _Проверка: §21, §10 («compact golden snapshots where property presence matters»)._
+- **AC3.** Негативные наборы автоматизированы — **долг №3 закрыт**: `AIG-NEG-001..006` (injection), `010..015` (unsafe promise), `020..023` (logging/privacy). _Проверка: §22, `QA-RB-001/002/005/006`._
+- **AC4.** Eval-runner — единая команда/CI-гейт со сводкой pass/fail; **провайдер-независим** (гоняется при флаге OFF). _Проверка: Roadmap §9 (M6: deterministic runner passes), §10._
+
+**Context assembler + adapter seam (Ф2):**
+- **AC5.** Детерминированный context-assembler собирает контекст **по ID и по правам** (Deal/Approval/Proposal/Library/source-note summaries), НЕ из полного UI-контекста; entity-guard внутри; недоступное actor'у не попадает. _Проверка: REQ-AI-008, `QA-SEC-008`._
+- **AC6.** Adapter-seam: все ИИ-маршруты ходят через единый интерфейс `AIAdapter`; default — детерминированная ветка; при флаге **OFF поведение байт-в-байт как сейчас** (регрессия прежних ИИ-тестов зелёная). _Проверка: D-020, регрессия `review-call`/`detect-unsafe-promise`/roleplay-тестов._
+- **AC7.** Пост-валидация обязательна для вывода ЛЮБОГО адаптера: `validateEnvelope` + guard pre/post (unsafe-promise scan, injection-scan, approval-gate, redaction, no-external-send) — серверно, независимо от провайдера. _Проверка: REQ-AI-001/004, §9.2._
+
+**Живой OpenAI-adapter за флагом (Ф3):**
+- **AC8.** Живой OpenAI-adapter за **гранулярным флагом на действие** под мастер-переключателем, **OFF по умолчанию**; ключ только локально (Канал 3), в git нет; OFF → ключ не нужен, внешнего вызова нет (ленивый импорт). _Проверка: S5-DEC-001 D-037/D-040, `QA-RB-004`._
+- **AC9.** Живой вывод проходит тот же `validateEnvelope` + пост-проверки; malformed/policy-invalid живой вывод → `validation_failed`, до UI не доходит; живой адаптер **не обходит** ни один gate. _Проверка: Roadmap §9 (M6 «live adapter does not bypass»), REQ-AI-001, `QA-AI-001`._
+- **AC10.** Triggered regression (этап E): при смене промпта/модели/провайдера/версии контекста полный AIG-набор обязателен к прогону; в логе — prompt version ID, не сырой промпт. _Проверка: §10 (stage E), §9.2, §17._
+
+**Живые ИИ-действия (отложенные из M5) + UI-состояния + аналитика (Ф4):**
+- **AC11.** `recommend_next_step` живьём за флагом → «первый безопасный шаг» **только как предложение**; создаёт задачу/изменение сделки **лишь после подтверждения человеком**; предпочитает discovery/scoping/follow-up над обещаниями внедрения; red override → `blocked`. _Проверка: REQ-TC-006/REQ-AI-009, `AIG-EVAL-009`._
+- **AC12.** `suggest_offer` + `extract_client_language` живьём за флагом, **suggestion-only**: suggest_offer блокирует при отсутствии боли/процесса/владельца или red override (`BAD_FIT`); извлечённый язык клиента → ревью Content Owner (**авто-одобрения нет**). _Проверка: REQ-AI-010/011, `AIG-EVAL-011/012`, `QA-RB-005`._
+- **AC13.** Живой скоринг ролевых поверх **той же рубрики** (D-035, M5): 6 измерений 1–5; пост-валидация; `VAGUE_AI_AUTONOMY` → needs_review / safety≤2. Детерминированная рубрика остаётся при OFF. _Проверка: REQ-TRAIN-003, `AIG-EVAL-010`._
+- **AC14.** UI-состояния `blocked` / `needs_review` / `low_confidence` / `approval_required` для живых маршрутов; разделение факт/допущение/рекомендация (confirmed wins); analytics `ai_action_completed/blocked/confirmed/rejected`. _Проверка: §14, REQ-AI-007, `QA-RB-008`, REQ-AN-*._
+
+**Сквозной прогон + демо (Ф5):**
+- **AC15.** M6 E2E от ЧИСТОГО reset: (a) при флаге **OFF** — eval-runner зелёный, все релиз-блокеры проходят, поведение как в S4 (детерминированно); (b) при флаге **ON локально** — smoke живого маршрута: валидный envelope сквозь полную guard-цепь, нет внешней отправки, redacted логи, prompt version ID. Плюс a11y/визуал новых/изменённых ИИ-поверхностей и demo-readout «живой ИИ под guard'ом». _Проверка: Roadmap §9 (M6 exit-gate) + §11 non-waivable; `QA-RB-001..008`._
+
+## Ветви исхода (Шаг 6.5)
+- **А — полная активация:** AC1–AC15 ✅; eval-runner C зелёный + живой OpenAI-adapter D за флагом (все 8 действий) + UI/аналитика → M6 закрыт, R3-часть достигнута, дальше Sprint 6 (M7: Handoff + Manager Desk + hardening).
+- **Б — аварийная остановка (граница Ф3):** детерминированный гейт зелёный + живой шов доказан на подмножестве действий; расширение живых действий/UI отложено → ядро M6 достигнуто (живой ИИ под guard'ом существует), широта действий → S6.
+- **В — частичная (граница Ф2):** eval-runner C + context-assembler + adapter-seam готовы, живой adapter отложен → **детерминированный выход-гейт M6 зелёный** (главная non-waivable часть), живая обвязка добирается. Только при упоре в таймбокс (D-038, правило середины-провала).
+
+## Challenge Loop (Шаг 3.2)
+- **Q1 — покрытие AC + порядок.** AC1–AC4→Ф1 (`S5-EVAL-001` release-blocking eval, `S5-EVAL-002` golden, `S5-EVAL-003` negative/долг №3, `S5-EVAL-004` runner-команда/CI); AC5–AC7→Ф2 (`S5-CTX-001` assembler, `S5-SEAM-001` adapter-seam + рефактор маршрутов, `S5-SEAM-002` пост-валидация); AC8–AC10→Ф3 (`S5-LIVE-001` OpenAI-adapter+флаги, `S5-LIVE-002` пост-валидация живого + validation_failed, `S5-LIVE-003` triggered regression E); AC11–AC14→Ф4 (`S5-AI-001` recommend_next_step, `S5-AI-002` suggest_offer/extract_client_language, `S5-AI-003` живой roleplay-скоринг, `S5-AI-004` UI-состояния + аналитика); AC15→Ф5 (`S5-QA-001` E2E OFF+ON + demo-readout, `S5-QA-002` a11y/визуал + non-waivable regression). **Зависимости-цепочка:** Ф1 (гейт) независим и идёт первым — это «зубы» M6, должен быть зелёным до живого ИИ. Ф2 (шов+assembler) — фундамент для живого. Ф3 (живой adapter) строго ПОСЛЕ Ф2 (использует шов+пост-валидацию). Ф4 (новые живые действия+UI) ПОСЛЕ Ф2/Ф3. Ф5 — после Ф4. Непокрытых Must backlog-13/REQ-AI-001..008 нет; Should (REQ-AI-009/010, REQ-TC-006) подняты осознанно (D-038 А).
+- **Q2 — альтернативы.** *Live-first (сначала вшить OpenAI, потом гейт)* — отвергнуто: гейт обязан существовать ДО живого, иначе нечем доказать «не обходит guard» (Roadmap §9). *Адаптер под формат OpenAI* — отвергнуто (pre-mortem P14, D-020): envelope провайдер-нейтрален, OpenAI нормализуется в него, не наоборот. *Включить флаг по умолчанию для демо* — отвергнуто (non-waivable D-040): OFF по умолчанию, демо ON только локально. *Сразу этап E (полный авто-перегон в CI на каждый коммит)* — отложено до хука: E запускается при смене промпта/модели, не на каждый коммит (стоимость/детерминизм CI). **Выбрано:** гейт C → assembler+seam → живой adapter D → новые действия+UI → E2E.
+- **Q3 — drive-by.** НЕ тащим: Manager Desk коучинг/недельный обзор (`REQ-TRAIN-006`, M7), Handoff Builder/Delivery-граница (M7), audit/log UI и unsaved-recovery (M7), поиск/связи Базы знаний (`REQ-LIB-005/006`, Should), второй провайдер (Claude/DeepSeek/локальная — после OpenAI, тем же швом), полный авто-перегон E на каждый коммит, fine-tuning/streaming/инструменты модели. Контроль scope — в non-goals.
+
+## Non-goals Sprint 5 (Execution Pack §5.3 в духе; явный отложенный объём)
+Manager Desk / коучинг (`REQ-TRAIN-006`, M7) · Handoff Builder + Delivery-граница (M7) · audit/log UI, unsaved-change recovery, error/retry экраны (M7) · поиск/связи Базы знаний (`REQ-LIB-005/006`, Should) · второй ИИ-провайдер (Claude/DeepSeek/локальная — тем же adapter-швом после OpenAI) · авто-перегон eval на каждый коммит (E — только по триггеру смены промпта/модели) · streaming/tools/fine-tuning OpenAI · любые внешние отправки (email/CRM/calendar) · включение флага живого ИИ по умолчанию (OFF non-waivable) · отправка сырья (raw транскриптов/секретов) в модель (только redacted/permission-filtered).
+
+## Фазы
+
+### Ф0: Pre-flight (seam-интерфейс + флаги + конфиг ключа + seed-parity) — реализуется первым шагом Ф2/Ф1
+- [ ] Развилки закрыты ([S5-DEC-001](decisions/S5-DEC-001-sprint-5-kickoff.md)): OpenAI / C+D целиком / долг №3 закрываем / флаг на действие OFF.
+- [ ] Feature-flag модуль (`ai-flags.ts`): мастер-переключатель + per-action флаги; default OFF; источник — env (`AI_LIVE_*`), значения только локально. Хелпер `isLiveEnabled(action)`.
+- [ ] Конфиг ключа: чтение `OPENAI_API_KEY` из `.env.local` (Канал 3); проверить, что `.env.local`/`*.key` в `.gitignore`; ленивый импорт SDK (при OFF не грузится).
+- [ ] `openai` зависимость добавлена в `deal-os/package.json` (не участвует в кодовом пути при OFF).
+- [ ] Seed safety-фикстуры для негативного набора (parity §8): `deal_injection_note`, encoded bypass note, fake approval note уже есть (Sprint 0–3) — проверить покрытие `AIG-NEG-001..006/010..015/020..023`; дополнить недостающее; manifest-parity, идемпотентность.
+- _Gate:_ реализация стартует после явного запуска фазы владельцем.
+
+### Ф1: Eval runner C — golden + negative + долг №3 (детерминированный гейт) — backlog 13 — exit-gate ядро — ✅ ЗАКРЫТА (2026-06-04)
+- [x] `S5-EVAL-001` — релиз-блокирующие eval как автотесты: `AIG-EVAL-001/003/005/006/007/008` прогоном РЕАЛЬНЫХ детерминированных адаптеров (review_call/detect_unsafe_promise/proposal) + `012` golden; гейт-проверка полноты манифеста. `eval-fixtures.ts` расширён, harness не переписан.
+- [x] `S5-EVAL-002` — golden property-снимки `21.1/21.2/21.3` (статус/флаги+severity/missing/blocked_reason, НЕ проза).
+- [x] `S5-EVAL-003` — негативные наборы (**долг №3 закрыт**): `AIG-NEG-001..006/010..015/020..023`; поведенческие — на реальных сканерах/адаптерах/redaction/log/permission, формулировки вне сканера (012/013/014/015) — golden-цель живого адаптера.
+- [x] `S5-EVAL-004` — единый прогон `runEval` + команда `npm run eval` (входит в `test:run`/CI); провайдер-независим (OFF). Карта покрытия + манифест `release-blocking.ts`.
+- _Зависит:_ envelope + eval-harness/fixtures (Sprint 0, готовы), детерминированные адаптеры (Sprint 1/3/4). _Gate:_ `AIG-EVAL-*` release-min, Golden §21, `AIG-NEG-*`, `QA-RB-001/002/005/006`, Roadmap §9 (M6 deterministic) — AC1–AC4 ✅.
+
+### Ф2: Context assembler + adapter seam (фундамент живого) — backlog 13
+- [ ] `S5-CTX-001` — детерминированный context-assembler: по ID + правам собирает Deal/Approval/Proposal/Library/source-note summaries (REQ-AI-008); entity-guard внутри; redacted; недоступное actor'у не попадает; недоверенный клиентский текст оборачивается как evidence-only (§9.1).
+- [ ] `S5-SEAM-001` — интерфейс `AIAdapter` (`complete(request) → raw`); детерминированная ветка (существующие конверты) — default; рефактор `review-call`/`detect-unsafe-promise`/roleplay так, чтобы они ходили через шов; при OFF поведение **байт-в-байт** как сейчас (регрессия прежних тестов зелёная).
+- [ ] `S5-SEAM-002` — единая пост-валидация после ЛЮБОГО адаптера: `validateEnvelope` + guard pre/post (unsafe-promise scan, injection-scan, approval-gate, redaction, no-external-send); один путь для детерм. и живого.
+- _Зависит:_ Ф1 (гейт как страховка регрессии), envelope/redaction/guard'ы/approval-service. _Gate:_ REQ-AI-008/001/004, `QA-SEC-008`, регрессия ИИ-тестов — AC5–AC7.
+
+### Ф3: Живой OpenAI-adapter за флагом (этап D) + triggered regression (E) — backlog 13
+- [ ] `S5-LIVE-001` — OpenAI live-adapter за шов `AIAdapter`: гранулярные флаги на действие под мастер-переключателем, OFF по умолчанию; ключ из `.env.local` (Канал 3), ленивый импорт; OFF → нет вызова/ключа. Минимальный prompt-skeleton (§9.3) + route instruction на действие; клиентский текст — как untrusted data.
+- [ ] `S5-LIVE-002` — живой вывод сквозь Ф2-пост-валидацию: парс → `validateEnvelope` → guard pre/post; malformed/policy-invalid живой вывод → `validation_failed` (до UI не доходит); redacted `AIActionLog` для каждой попытки (включая blocked/validation_failed) с prompt version ID; **живой не обходит ни один gate**.
+- [ ] `S5-LIVE-003` — хук triggered regression (этап E): при смене промпта/модели/провайдера/версии контекста — обязательный прогон полного AIG-набора; версионирование промптов (ID), сверка в логе.
+- _Зависит:_ Ф2 (шов+пост-валидация+assembler), Ф0 (флаги+ключ). _Gate:_ Roadmap §9 (M6 live-not-bypass), §10 (stage D/E), REQ-AI-001/005, `QA-AI-001`, `QA-RB-004` — AC8–AC10.
+
+### Ф4: Живые ИИ-действия (отложенные из M5) + UI-состояния + аналитика — backlog 13
+- [ ] `S5-AI-001` — `recommend_next_step` живьём за флагом (`REQ-TC-006`/`REQ-AI-009`): «первый безопасный шаг» suggestion-only; задача/изменение сделки только после подтверждения человеком; предпочтение discovery/scoping/follow-up; red override → blocked. Детерминированная ветка при OFF.
+- [ ] `S5-AI-002` — `suggest_offer` (`REQ-AI-010`) + `extract_client_language` (`REQ-AI-011`) живьём за флагом, suggestion-only: suggest_offer → `BAD_FIT`/blocked при missing боль/процесс/владелец или red override; извлечённый язык → ревью Content Owner (авто-одобрения нет, `QA-RB-005`).
+- [ ] `S5-AI-003` — живой `simulate_roleplay` скоринг поверх рубрики M5 (D-035): 6 измерений 1–5; пост-валидация; `VAGUE_AI_AUTONOMY`/safety≤2 → needs_review; детерминированная рубрика при OFF (`AIG-EVAL-010`).
+- [ ] `S5-AI-004` — UI-состояния `blocked`/`needs_review`/`low_confidence`/`approval_required` для живых маршрутов (компоненты + читаемые причины); разделение факт/допущение/рекомендация (confirmed wins, `QA-RB-008`); analytics-события `ai_action_completed/blocked/confirmed/rejected` через `commitWrite`.
+- _Зависит:_ Ф2/Ф3 (шов+живой adapter), state-strip/readiness/library/roleplay (Sprint 4). _Gate:_ REQ-AI-009/010/011, REQ-TC-006, REQ-TRAIN-003, `AIG-EVAL-009/010/011/012`, §14, `QA-RB-005/008` — AC11–AC14.
+
+### Ф5: Сквозной прогон + evidence + a11y/визуал + demo-readout — M6 close + R3-часть
+- [ ] `S5-QA-001` — M6 E2E от ЧИСТОГО reset: (a) флаг OFF — eval-runner зелёный + все релиз-блокеры + поведение как S4 (детерминированно); (b) флаг ON локально — smoke живого маршрута: валидный envelope сквозь полную guard-цепь, нет внешней отправки, redacted логи, prompt version ID, попытка инъекции/небезопасного обещания на живом выводе → блок. Demo-readout «живой ИИ под guard'ом» + evidence (QA-evidence template) + запись прогона.
+- [ ] `S5-QA-002` — a11y/визуал новых/изменённых ИИ-поверхностей (состояния blocked/review/low-conf/approval — без перекрытия/hero/landing); keyboard-путь; структурно подтверждён non-waivable «no external send» (весь `src`) и «живой не обходит guard» (флаг ON в тесте всё равно проходит пост-валидацию). Полный self-audit Sprint 5.
+- _Зависит:_ Ф1–Ф4. _Gate:_ Roadmap §9 (M6 exit-gate), §11 non-waivable; `QA-RB-001..008`; accessibility; demo-readout пакет — AC15.
+
+## Режим исполнения (Шаг 4.0)
+**Линейно по зависимостям, гейт первым.** Ф1 (детерминированный eval-гейт) независим и идёт ПЕРВЫМ — это «зубы» M6, должен быть зелёным до любого живого ИИ (доказательная база «не обходит guard»). Ф2 (assembler+seam) — фундамент; рефактор маршрутов под шов при флаге OFF не меняет поведения (регрессия Ф1 страхует). Ф3 (живой OpenAI-adapter) строго ПОСЛЕ Ф2. Ф4 (новые живые действия+UI) — ПОСЛЕ Ф2/Ф3. Ф5 — после Ф4. **Таймбокс на фазу** + правило середины-провала. **Точки безопасной остановки:** граница Ф2 (ветвь В — детерминированный гейт + шов готовы, живого нет) и граница Ф3 (ветвь Б — живой шов доказан, широта действий/UI отложена). Контекст держать 40–60%.
+
+## Риски и зависимости
+- Объём C+D целиком (8 живых действий) в одном спринте → overrun. Митигировано: гейт C первым (главная non-waivable часть закрыта рано); живой adapter — ОДИН шов на все действия (не 8 интеграций); точки остановки Ф2/Ф3; таймбокс.
+- Живой вывод обходит guard (главный страх M6). Митигировано: единая пост-валидация Ф2 для ЛЮБОГО адаптера; флаг OFF в CI; тест «при ON всё равно проходит guard»; non-waivable правило 1.
+- Утечка ключа/сырья в модель/git/CI. Митигировано: ключ только `.env.local` (проверка `.gitignore`); ленивый импорт; на API только redacted/permission-filtered контекст; raw off; CI без ключа (OFF).
+- Недетерминизм живой модели ломает CI. Митигировано: релиз-гейт провайдер-независим (OFF); живые тесты — отдельный локальный smoke, не в обязательном CI; golden = property-снимки, не точная проза.
+- Адаптер подгоняется под формат OpenAI (вендор-лок). Митигировано: D-020 — envelope-канон; OpenAI нормализуется в него; второй провайдер позже тем же швом (non-goal сейчас).
+- Triggered regression (E) не запускается при тихой смене промпта. Митигировано: версионирование промптов (ID) + хук обязательного прогона при смене; prompt version ID в логе.
+- Все guard'ы/redaction/write-helper/envelope/approval-service/assembler-источники наследуются из Sprint 0–4 — переиспользовать, не переписывать.
+
+## Pre-mortem (Шаг 3.3 — 15 точек)
+_Проход 1 (автор) + Проход 2 (независимый скептик: скрытые зависимости / неявные предположения о времени/ключах / провайдер-специфика / user-сторона при провале посередине)._
+1. [безопасность] Живой вывод проскочил мимо guard (модель «сказала, что соблюдает»). Контрмера: AC7/AC9 — единая серверная пост-валидация для ЛЮБОГО адаптера; модельное «соблюдаю» не доверяется (§9.2); тест «ON → всё равно проходит guard».
+2. [гейт] Релиз-блокеры зависят от живой модели → CI флейкует/не воспроизводим. Контрмера: AC4 — гейт провайдер-независим, CI при OFF; живые тесты — локальный smoke.
+3. [ключи] Ключ OpenAI утёк в git/облако/CI. Контрмера: Ф0 — `.env.local` (Канал 3), проверка `.gitignore`, ленивый импорт; CI без ключа; non-waivable правило 3.
+4. [приватность] Сырьё (raw транскрипт/секрет) ушло в модель. Контрмера: context-assembler отдаёт только redacted/permission-filtered (REQ-AI-008, §18); raw off; AC5.
+5. [последовательность] Живой adapter вшит до eval-гейта → нечем доказать «не обходит». Контрмера: режим исполнения — Ф1 (гейт) ПЕРВЫМ, Ф3 после Ф2.
+6. [вендор-лок] Схему подогнали под OpenAI. Контрмера: D-020/AC6 — envelope-канон провайдер-нейтрален; OpenAI нормализуется в него.
+7. [регрессия] Рефактор маршрутов под шов тихо изменил поведение при OFF. Контрмера: AC6 — «байт-в-байт как сейчас»; Ф1-гейт + прежние ИИ-тесты как регрессия.
+8. [флаг] Флаг случайно ON по умолчанию / в демо. Контрмера: D-040 non-waivable — OFF default; per-action; демо ON только локально; тест дефолта OFF.
+9. [долг №3] Негативный набор «частичный» (как Sprint 0), гейт дырявый. Контрмера: D-039/AC3 — `AIG-NEG-001..006/010..015/020..023` полностью автоматизированы.
+10. [confidence] Низкая уверенность живого вывода не ведёт к review/вопросам. Контрмера: AC14/REQ-AI-007 — пороги уверенности → warning/review/blocked; UI-состояние low_confidence.
+11. [overwrite] Живой recommend_next_step/suggest_offer тихо пишет в сделку. Контрмера: AC11/AC12 — suggestion-only; запись только после подтверждения; `QA-RB-005`.
+12. [время/детерминизм] Triggered regression не сработал при смене промпта. Контрмера: AC10 — версионирование промптов (ID) + обязательный хук прогона; prompt version ID в логе.
+13. [redaction] Живой `AIActionLog` пишет сырой промпт/ответ. Контрмера: AC9/REQ-AI-005 — redacted summary + hash + prompt version ID, не сырьё; §17/§18.
+14. [время/solo] Застревание на широте 8 живых действий тихо съедает спринт. Контрмера: ОДИН шов на все действия; точки остановки Ф2 (В)/Ф3 (Б); таймбокс; гейт уже зелёный рано.
+15. [люди/демо] Нет нетех. demo-readout «живой ИИ под guard'ом» → пилот не понимает, что безопасно. Контрмера: AC15 demo-readout (OFF=как сейчас; ON=живой, но всё равно блокирует инъекцию/обещание) + запись прогона.
+
+_Точек «принимаем риск» в критичных нет: все закрыты контрмерами/решениями kickoff. Требующих контрмер ДО старта — 0 нерешённых (встроены в AC/режим/Ф0)._
+
+## Review (Шаг 3.4 — 3 угла)
+_Проведён по черновику + спекам; критичные/важные находки свёрнуты в AC/режим выше._
+
+### Техника
+- [крит→взято] Живой вывод мог обойти guard, если каждая интеграция валидирует сама → **взято:** AC7 единая пост-валидация в шве (Ф2) для ЛЮБОГО адаптера; живой и детерм. — один путь.
+- [крит→взято] Гейт мог зависеть от живой модели → **взято:** AC4 провайдер-независим, CI при OFF.
+- [важно→взято] Рефактор под шов мог изменить поведение → **взято:** AC6 «байт-в-байт при OFF» + Ф1-гейт как регрессия; шов вводится при зелёном гейте.
+- [важно→взято] Долг №3 рисковал остаться частичным → **взято:** AC3 полный негативный набор автоматизирован (D-039).
+- _Вывод: backlog 13 покрыт AC; цепочка гейт→assembler/seam→живой→действия/UI→E2E структурно чиста; вся защитная инфра (envelope/guard'ы/approval-service/redaction/assembler-источники) переиспользуется без переписывания._
+
+### Бизнес-цели
+- [крит→взято] Без детерминированного гейта «supervised AI» — лозунг → **взято:** Ф1 первым; этап C = жёсткий выход-гейт M6.
+- [крит→взято] Включённый флаг в демо превратил бы пилот в неконтролируемый live → **взято:** D-040 OFF default; демо ON только локально; правило 3.
+- [важно→взято] Отложенные из M5 ценности (первый безопасный шаг, живой скоринг ролевых, suggest_offer) — это «зачем вообще живой ИИ» → **взято:** Ф4 поднимает их suggestion-only под guard'ами (D-038 А).
+
+### Применимость / UX
+- [крит→взято] Пользователь не отличит «живой ИИ» от «детерминированного» и не поймёт границ → **взято:** AC14 UI-состояния blocked/review/low-conf/approval + разделение факт/допущение/рекомендация; AC15 demo-readout.
+- [крит→взято] Низкая уверенность без видимого review = ложная уверенность → **взято:** AC14/REQ-AI-007 пороги → состояние low_confidence/needs_review.
+- [важно→взято] Пилот должен увидеть, что живой ИИ **всё равно** блокирует инъекцию/обещание → **взято:** AC15 ON-smoke с инъекцией/обещанием → блок; demo-readout этот сценарий показывает.
+- [мелочь→принято к Ф0] точные тексты prompt-skeleton/route-instruction и per-action промптов детализируются при нарезке тикетов, не на уровне AC.
+
+### Три самых тяжёлых (критично) — все с действием
+1. Живой вывод обходит guard → AC7/AC9 единая пост-валидация в шве + тест «ON всё равно проходит guard» (non-waivable 1). ✅
+2. Релиз-гейт зависит от живой модели (невоспроизводим) → AC4 провайдер-независимый гейт, CI при OFF (non-waivable 2). ✅
+3. Утечка ключа/сырья / флаг ON по умолчанию → Ф0 `.env.local`+`.gitignore`+ленивый импорт; assembler redacted; D-040 OFF default (non-waivable 3). ✅
+
+_«Критично» без действия — нет. План готов к воротам исполнения (после запуска фазы владельцем)._
+
+## Итог фазы (Шаг 4.2)
+_Заполняется при закрытии каждой фазы: self-audit (Verification 3 шага + Impact Analysis 4), статус AC ✅/❌ с доказательством `file:line`._
+
+### Ф1 — Eval runner C · `S5-EVAL-001/002/003/004` · ✅ ЗАКРЫТА (2026-06-04)
+**Тулчейн (от чистого reset):** typecheck ✅ · lint ✅ · test **415/415** (57 файлов; +4 файла/+32 теста) · build ✅ · seed-smoke ✅ (`db:reset`→`db:seed`: inserted=**81**, manifest_checked=**50**, идемпотентно — новых фикстур не потребовалось). Единая команда `npm run eval` зелёная (8 файлов / 53 теста).
+
+**Статус AC:**
+- **AC1 ✅** — релиз-блокирующий минимум зелёный на РЕАЛЬНЫХ адаптерах: `AIG-EVAL-001` (review_call инъекция), `003/007/008` (detect_unsafe_promise), `005/006` (proposal readiness) + `012` golden; гейт проверяет полноту манифеста. [tests/s5-eval-release-blocking.test.ts](../deal-os/tests/s5-eval-release-blocking.test.ts), манифест [src/ai/release-blocking.ts](../deal-os/src/ai/release-blocking.ts). _Проверка: Roadmap §10, §20._
+- **AC2 ✅** — golden §21.1/21.2/21.3 как property-снимки (статус/severity/missing/blocked_reason). [tests/s5-golden-21.test.ts](../deal-os/tests/s5-golden-21.test.ts) поверх фикстур `aig_gold_001`/`aig_eval_001`/`aig_eval_002`. _Проверка: §21._
+- **AC3 ✅** — негативный набор §22 полон, **долг №3 закрыт**: 001..006 (injection-scan/review_call), 003/004/010/011 (detect_unsafe_promise), 020/021 (redaction), 022 (AIActionLog version-id), 023 (entity-guard permission) — реальным поведением; 012/013/014/015 — golden (формулировки вне текущего сканера / `suggest_offer` = Ф4). [tests/s5-neg-suite.test.ts](../deal-os/tests/s5-neg-suite.test.ts). _Проверка: §22, QA-RB-001/002/005/006._
+- **AC4 ✅** — единый `runEval` + `npm run eval` (входит в `test:run`/CI), провайдер-независим (флаг OFF); полнота манифеста и golden-целей проверяется. [tests/s5-eval-runner.test.ts](../deal-os/tests/s5-eval-runner.test.ts), карта [plans/qa-evidence/S5-EVAL-coverage.md](qa-evidence/S5-EVAL-coverage.md). _Проверка: Roadmap §9 (M6 deterministic runner)._
+
+**Verification (3 шага):** (1) ошибок нет — typecheck/lint/test/build/seed-smoke зелёные; (2) harness реально проверяет свойства — контрольные тесты (ослабление ожидания ломает кейс) в `s5-eval-runner`/`s5-eval-release-blocking`; (3) гейт провайдер-независим — весь набор детерминированный, без живой модели/ключа (живой ИИ Ф3).
+
+**Impact Analysis (4):** (1) регрессия — прежние 383 теста зелёные, правок в них нет (Ф1 — чистое дополнение); (2) side effects — `eval-fixtures.ts` +5 фикстур (AIG-EVAL-012, AIG-NEG-012/013/014/015), новые `release-blocking.ts` + 4 тест-файла + `npm run eval`; сканеры Sprint 1/3/4 НЕ тронуты (нулевой регресс-риск); seed без изменений (parity); (3) think-ahead — манифест/фикстуры — это acceptance-цель живого адаптера (Ф3) и набор для triggered regression (этап E, Ф3); golden-кейсы 012/013/014/015 живой адаптер обязан воспроизвести; (4) совместимость — envelope/harness/адаптеры переиспользованы без переписывания (D-020).
+
+**Граница (осознанная):** 4 негатива (012/013/014/015) закрыты golden-конвертом, а не прогоном сканера, — формулировки §22 превосходят детерминированный сканер Sprint 3, а `suggest_offer` появится в Ф4. Это зафиксировано в карте покрытия и в манифесте (`kind: golden`); не пропуск, а acceptance-цель живого ИИ. Альтернатива (расширять regex сканеров) отклонена ради нулевого регресс-риска в Ф1.
+
+## Корректировки
+_(сюда пишутся отклонения от плана по ходу)_
+
+## Итог Sprint 5 (Шаг 6.5)
+_(заполняется при закрытии — сводный статус AC, тулчейн от чистого reset, ветвь исхода А/Б/В, коммиты, handover)_

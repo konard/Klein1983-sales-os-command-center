@@ -16,7 +16,7 @@
 | **S2** Ядро discovery→risk | M3 | R1 (завершение) | discovery как недоверенный вход → детерм. `review_call` → confirm/edit/reject → Manual Chaos / Loss / Risk + red override + state-strip/E2E | `QA-FLOW-001/002`, `AIG-EVAL-001/002`, `QA-DEAL-003..007`, `QA-RB-001/005/008`, Golden 21.2 | ✅ **выполнен под планом Sprint 1** (Ф4–Ф6, AC9–AC15; HEAD `3205441`, test 238/238) |
 | **S3** Follow-up + approvals + КП | M4 | **R2 = first demo slice** | draft-only follow-up (manual-sent), approval lifecycle, Proposal Readiness Gate + Studio + Markdown/HTML export, ExportLog | first demo зелёный; `QA-FLOW-003..006`, `QA-RB-002..005`, `AIG-EVAL-003..008`, `QA-EXPORT-001..005`, Golden 21.1/21.3 | ✅ **выполнен** (AC1–AC15; ветвь А, R2 достигнут; test 322/322, build ✓; [handover](история/2026-06-04-handover-sprint-3-full-AC1-15-complete.md)) |
 | **S4** Дневной слой | M5 | **R3 = operating cockpit slice** | Today Cockpit (агрегаты) + Knowledge Library baseline + **полный** Training Lab (active practice, spaced review, readiness-история) | `QA-TC-001..005`, `QA-LIB-001..004`, `QA-TRAIN-001..005` | ✅ **выполнен** (AC1–AC15; ветвь А, R3 достигнут; test 383/383, build ✓; [handover](история/2026-06-04-handover-sprint-4-M5-complete.md)) |
-| **S5** AI-интеграция + eval runner | M6 | R3 (часть) | supervised AI за feature-flag (универсальный adapter — D-020), context assembler, полный eval-runner, blocked/review UI | release-blocking `AIG-EVAL-*`, Golden 21.1..21.3, `AIG-NEG` сюиты | ⬜ |
+| **S5** AI-интеграция + eval runner | M6 | R3 (часть) | supervised AI за feature-flag (универсальный adapter — D-020), context assembler, полный eval-runner, blocked/review UI | release-blocking `AIG-EVAL-*`, Golden 21.1..21.3, `AIG-NEG` сюиты | 🟡 kickoff закрыт ([S5-DEC-001](decisions/S5-DEC-001-sprint-5-kickoff.md)), план+runbook готовы (валидация ПРОЙДЕНА), реализация по фазам |
 | **S6** Handoff + Manager + hardening | M7 | R4 (RC) | Handoff Builder + Delivery-граница, Manager Desk (коучинг), audit/log UI, unsaved-recovery, error/retry | `QA-FLOW-008/011`, `QA-HAND-001..003`, `QA-MGR-001..005`, `QA-AUDIT-006`, `QA-SHELL-005` | ⬜ |
 | **S7** Pilot RC + polish | M8 | R5 | полная regression, launch-checklist, онбординг пользователей, Should-полировка | full regression `QA-RB-*` + `QA-FLOW-001..011` + Must-матрица; нет невыполненных release-blockers | ⬜ |
 
@@ -32,7 +32,7 @@ _Гибкость: M5/M6 (S4/S5) при нехватке ёмкости можн
 ## Открытые решения, которые встанут на будущих kickoff
 - **S3:** реальные аппруверы по именам + порядок approval-invalidate-on-change в живых мутациях (долг #4 Sprint 0).
 - **S4:** объём seed training/library-контента (кто наполняет канон Knowledge Library).
-- **S5:** какой провайдер подключать первым за флагом + политика ключей (Канал 3); полный deterministic-адаптер `AIG-NEG-001..006` (долг #3 Sprint 0).
+- ~~**S5:** какой провайдер подключать первым за флагом + политика ключей (Канал 3); полный deterministic-адаптер `AIG-NEG-001..006` (долг #3 Sprint 0).~~ → **ЗАКРЫТО** [S5-DEC-001](decisions/S5-DEC-001-sprint-5-kickoff.md): OpenAI первым (ключи локально, Канал 3); этапы eval C+D целиком; долг #3 закрываем; флаг живого ИИ на действие, OFF по умолчанию.
 - **S6/S7:** режим локального деплоя + бэкап SQLite (Roadmap §6 критич. решение 3); Playwright/E2E (долг #7).
 
 ## Дисциплина (как «продолжаем»)
