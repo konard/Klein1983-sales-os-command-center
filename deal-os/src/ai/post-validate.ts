@@ -21,7 +21,7 @@ import {
   type EnvelopeIssue,
   type ValidateEnvelopeResult,
 } from "./envelope";
-import type { AIAdapter, AICompletionRequest } from "./adapter";
+import type { AIAdapter, AsyncAIAdapter, AICompletionRequest } from "./adapter";
 
 export interface PostValidateOptions {
   /** Недоверенный текст (raw до адаптера) — пред-детект инъекций (§9.2). Сырое не сохраняется. */
@@ -174,5 +174,18 @@ export function runThroughSeam(
   opts: PostValidateOptions = {},
 ): ValidateEnvelopeResult {
   const raw = adapter.complete(req);
+  return postValidateEnvelope(raw, opts);
+}
+
+/**
+ * Асинхронный путь шва для ЖИВОГО адаптера (Ф3): await сырого вывода → та же пост-валидация.
+ * ОДИН путь guard'ов для детерм. и живого (non-waivable 1): живой не обходит ни одну проверку.
+ */
+export async function runThroughSeamAsync(
+  adapter: AsyncAIAdapter,
+  req: AICompletionRequest,
+  opts: PostValidateOptions = {},
+): Promise<ValidateEnvelopeResult> {
+  const raw = await adapter.complete(req);
   return postValidateEnvelope(raw, opts);
 }

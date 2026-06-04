@@ -99,11 +99,11 @@ Manager Desk / коучинг (`REQ-TRAIN-006`, M7) · Handoff Builder + Deliver
 - [x] `S5-SEAM-002` — единая пост-валидация после ЛЮБОГО адаптера: `validateEnvelope` + guard pre/post (unsafe-promise scan, injection-scan, approval-gate, redaction, no-external-send); один путь для детерм. и живого.
 - _Зависит:_ Ф1 (гейт как страховка регрессии), envelope/redaction/guard'ы/approval-service. _Gate:_ REQ-AI-008/001/004, `QA-SEC-008`, регрессия ИИ-тестов — AC5–AC7 ✅.
 
-### Ф3: Живой OpenAI-adapter за флагом (этап D) + triggered regression (E) — backlog 13
-- [ ] `S5-LIVE-001` — OpenAI live-adapter за шов `AIAdapter`: гранулярные флаги на действие под мастер-переключателем, OFF по умолчанию; ключ из `.env.local` (Канал 3), ленивый импорт; OFF → нет вызова/ключа. Минимальный prompt-skeleton (§9.3) + route instruction на действие; клиентский текст — как untrusted data.
-- [ ] `S5-LIVE-002` — живой вывод сквозь Ф2-пост-валидацию: парс → `validateEnvelope` → guard pre/post; malformed/policy-invalid живой вывод → `validation_failed` (до UI не доходит); redacted `AIActionLog` для каждой попытки (включая blocked/validation_failed) с prompt version ID; **живой не обходит ни один gate**.
-- [ ] `S5-LIVE-003` — хук triggered regression (этап E): при смене промпта/модели/провайдера/версии контекста — обязательный прогон полного AIG-набора; версионирование промптов (ID), сверка в логе.
-- _Зависит:_ Ф2 (шов+пост-валидация+assembler), Ф0 (флаги+ключ). _Gate:_ Roadmap §9 (M6 live-not-bypass), §10 (stage D/E), REQ-AI-001/005, `QA-AI-001`, `QA-RB-004` — AC8–AC10.
+### Ф3: Живой OpenAI-adapter за флагом (этап D) + triggered regression (E) — backlog 13 — ✅ ЗАКРЫТА (2026-06-05)
+- [x] `S5-LIVE-001` — OpenAI live-adapter за шов `AsyncAIAdapter`: гранулярные флаги на действие под мастер-переключателем, OFF по умолчанию; ключ из `.env.local` (Канал 3), ленивый импорт; OFF → нет вызова/ключа. Минимальный prompt-skeleton (§9.3) + route instruction на действие; клиентский текст — как untrusted data.
+- [x] `S5-LIVE-002` — живой вывод сквозь Ф2-пост-валидацию: парс → `validateEnvelope` → guard pre/post; malformed/policy-invalid живой вывод → `validation_failed` (до UI не доходит); redacted `AIActionLog` для каждой попытки (включая blocked/validation_failed) с prompt version ID; **живой не обходит ни один gate**.
+- [x] `S5-LIVE-003` — хук triggered regression (этап E): при смене промпта/модели/провайдера/версии контекста — обязательный прогон полного AIG-набора; версионирование промптов (ID), сверка в логе.
+- _Зависит:_ Ф2 (шов+пост-валидация+assembler), Ф0 (флаги+ключ). _Gate:_ Roadmap §9 (M6 live-not-bypass), §10 (stage D/E), REQ-AI-001/005, `QA-AI-001`, `QA-RB-004` — AC8–AC10 ✅.
 
 ### Ф4: Живые ИИ-действия (отложенные из M5) + UI-состояния + аналитика — backlog 13
 - [ ] `S5-AI-001` — `recommend_next_step` живьём за флагом (`REQ-TC-006`/`REQ-AI-009`): «первый безопасный шаг» suggestion-only; задача/изменение сделки только после подтверждения человеком; предпочтение discovery/scoping/follow-up; red override → blocked. Детерминированная ветка при OFF.
@@ -209,8 +209,24 @@ _Заполняется при закрытии каждой фазы: self-audi
 
 **Граница (осознанная):** approval-scope сборщика СТРОГО ограничен доступными сделкой+КП (свободный `approvalEntityIds` убран ради permission-safety QA-SEC-008). Guard unsafe-promise сканирует `output_claims` + явный `unsafeScanText` (не произвольный `data`) — исключает ложные срабатывания на детерм. конвертах; живой путь (Ф3) передаёт черновик модели в `unsafeScanText`. Точка безопасной остановки Ф2 (ветвь В) достигнута: детерминированный выход-гейт M6 + шов готовы, живой adapter — Ф3.
 
+### Ф3 — Живой OpenAI-adapter за флагом + triggered regression · `S5-LIVE-001/002/003` · ✅ ЗАКРЫТА (2026-06-05)
+**Тулчейн (от чистого reset):** typecheck ✅ · lint ✅ · test **453/453** (60 файлов; +1 файл/+15 тестов) · build ✅ · `npm run eval` **53/53** ✅ при флаге **OFF** (провайдер-независимо, без ключа/сети). Прежние 438 тестов зелёные без правок.
+
+**Статус AC:**
+- **AC8 ✅** — живой OpenAI-adapter за швом `AsyncAIAdapter` ([src/ai/openai-adapter.ts](../deal-os/src/ai/openai-adapter.ts)) под **гранулярным флагом на действие + мастер** ([src/ai/ai-flags.ts](../deal-os/src/ai/ai-flags.ts)), **OFF по умолчанию** (master ON И per-action ON — иначе нет); ключ из `.env.local` (Канал 3, `.gitignore` покрывает `.env.*`/`*.key`); **ленивый импорт** SDK (вычисляемый специфайер — при OFF не грузится, в CI не нужен); OFF/нет ключа → `runLiveAction` возвращает `ran:false`, модель не зовётся. На API уходит только permission-filtered+redacted контекст (assembleContext, Ф2); клиентский текст — `untrusted_sources` (evidence_only). [tests/s5-live.test.ts](../deal-os/tests/s5-live.test.ts). _Проверка: S5-DEC-001 D-037/D-040, QA-RB-004._
+- **AC9 ✅** — живой вывод проходит ТУ ЖЕ пост-валидацию Ф2 ([src/ai/live-runner.ts](../deal-os/src/ai/live-runner.ts)): parse → server проставляет `ai_action_log_id` → `postValidateEnvelope` (validateEnvelope + 5 guard'ов); malformed JSON / policy-invalid (external-send, опасная инъекция, …) / ошибка транспорта → `validation_failed` (до UI не доходит); redacted `AIActionLog` на КАЖДУЮ попытку, `modelLabel=openai:<model>@<promptVersion>` (§17), сырой промпт/ключ не сохраняется. _Проверка: Roadmap §9 (live-not-bypass), REQ-AI-001/005, QA-AI-001._
+- **AC10 ✅** — triggered regression (этап E): версионирование промптов (ID на действие + system) [src/ai/prompt-registry.ts](../deal-os/src/ai/prompt-registry.ts); fingerprint (provider+model+system+contextVersion+все prompt-версии) [src/ai/regression-fingerprint.ts](../deal-os/src/ai/regression-fingerprint.ts); `regressionRequired()` = расхождение с зафиксированным `BASELINE_FINGERPRINT_HASH` → обязателен полный AIG-прогон; тест падает при рассинхроне (нельзя обойти молча). _Проверка: Roadmap §10 (stage E), §9.2, §17._
+
+**Verification (3 шага):** (1) ошибок нет — весь тулчейн зелёный при OFF; (2) guard реально держит живой вывод — 4 контрольных policy-invalid кейса (malformed/external-send/инъекция/ошибка транспорта) → validation_failed, валидный → ok; (3) провайдер-независимость — транспорт инъектируется, тесты без ключа/сети; eval-гейт зелёный при OFF; ленивый импорт не грузит SDK.
+
+**Impact Analysis (4):** (1) регрессия — прежние 438 тестов зелёные без правок; Ф3 — чистое дополнение (5 новых модулей + 1 тест), сканеры/маршруты/assembler не тронуты; (2) side effects — `AsyncAIAdapter`+`runThroughSeamAsync` добавлены в шов (sync-путь Ф2 не изменён); `openai` НЕ добавлен в package.json (см. Корректировки); (3) think-ahead — `runLiveAction` = вход для живых действий Ф4 (recommend_next_step/suggest_offer/roleplay) с детерминированным fallback при `ran:false`; fingerprint-baseline обновляется при смене промпта в Ф4; (4) совместимость — envelope-канон провайдер-нейтрален (D-020); OpenAI нормализуется в него; второй провайдер — тем же швом.
+
+**Граница (осознанная):** живой путь покрыт инъекцией транспорта (без реальной сети) — реальный smoke с ключом ON локально = Ф5 (S5-QA-001). Пакет `openai` подключается ленивым динамическим импортом и НЕ внесён в package.json (чтобы не рассинхронизировать `package-lock.json`); локальное включение живого ИИ = `npm install openai` + ключ в `.env.local`. Достигнута точка безопасной остановки Ф3 (ветвь Б): живой шов доказан, широта живых действий/UI — Ф4.
+
 ## Корректировки
 _(сюда пишутся отклонения от плана по ходу)_
+- Ф3: `openai` НЕ добавлен в `deal-os/package.json` (Ф0-чеклист предполагал) — вместо этого ленивый динамический импорт (вычисляемый специфайер), чтобы не рассинхронизировать `package-lock.json` и держать build/CI провайдер-независимыми. Локальное включение: `npm install openai` + `OPENAI_API_KEY` в `.env.local`. Реверсивно, риск-нейтрально (при OFF путь не исполняется).
+- Ф3: шов расширен async-вариантом `AsyncAIAdapter` + `runThroughSeamAsync` (живой вызов асинхронный); sync-путь Ф2 (детерм. маршруты) не изменён — байт-в-байт сохранён.
 - Ф2: добавлен экспорт `type ActionType` в `src/ai/envelope.ts` (нужен швом; схема §7.1 не менялась). `assembleContext` не вызывается ВНУТРИ трёх детерм. маршрутов (они уже грузят свой контекст) — assembler standalone, его потребитель = живой adapter Ф3; так сохранён байт-в-байт при OFF.
 
 ## Итог Sprint 5 (Шаг 6.5)
