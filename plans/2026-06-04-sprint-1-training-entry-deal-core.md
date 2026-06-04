@@ -187,3 +187,30 @@ _«Критично» без действия — нет. План готов к
 
 ## Итог фазы (Шаг 4.2)
 _Заполняется при закрытии каждой фазы: self-audit (Verification 3 шага + Impact Analysis 4), статус AC ✅/❌ с доказательством `file:line`._
+
+### Ф1 — App Shell (role-aware) · `S1-DEAL-001` · ✅ ЗАКРЫТА (2026-06-04)
+
+**Тикет:** `S1-DEAL-001`. **Закрывает:** **AC1**. **Код:** `deal-os/src/shell/*` + `deal-os/src/app/(app)/*`.
+
+**Verification (3 шага):**
+1. **Типы/сборка:** `npm run typecheck` — чисто; `npm run build` — успешно, все 7 app-routes + `/` (redirect) + `/api/me` сгенерированы.
+2. **Тесты:** `npm run test:run` — **81/81 зелёные** (было 58; +23: QA-SHELL-001 переписан 6, QA-SHELL-002 9, QA-SHELL-003 6, QA-AI-UI-001 7). `npm run lint` — чисто.
+3. **Runtime-smoke (`next start` + seed):** `/today` под `user_head` → все 7 пунктов rail + Советник + ⌘K + рабочая область + роль server-side; `/deals` под `user_delivery` → rail = только Сделки + База знаний (Delivery limited) — фильтрация подтверждена на сервере, не на клиенте.
+
+**Impact Analysis (4):**
+- **Что трогали:** добавлен слой `src/shell/` (модели + презентация + клиентские враппе ры) и route-group `src/app/(app)/`; `src/app/page.tsx` → redirect на `/today`; `vitest.config.ts` — alias `@/`→`src/` (shell использует `@/`, как `/api/me`).
+- **Совместимость Sprint 0:** переиспользованы без правок `auth/roles`, `auth/route-guard` (`routePermissionsFor`), `auth/current-user`, `db/client`, дизайн-токены `globals.css`. Permission-матрица не дублирована.
+- **Регрессии:** QA-SHELL-001 (Sprint 0) переформулирован под новый shell (старый editorial-placeholder заменён каркасом); остальные 7 Sprint-0 тестов не затронуты и зелёные.
+- **Scope-контроль:** только shell. Никаких screens из Ф2/Ф3 (deals/training/today — placeholder с фазой; proposals/library/manager/settings — Sprint-2 empty-state). Нет внешних отправок, нет live-AI.
+
+**Статус AC1 ✅** (проверки `QA-SHELL-001..004`, `QA-AI-UI-001`):
+- **7 module-destinations (RU), role-видимость** ✅ — `deal-os/src/shell/nav-model.ts:40-46` (RAIL), `:62-69` (buildRailItems); матрица — `tests/qa-shell-002.test.ts` (Sales без «Руководителю»; Delivery = Сделки+База знаний; нет user → пустой rail).
+- **role-видимость server-side через `/api/me`-слой** ✅ — `deal-os/src/app/(app)/layout.tsx:29-32` (`routePermissionsFor` + `buildRailItems`/`commandsFor` в серверном компоненте); runtime-smoke подтвердил.
+- **Верхний command/search skeleton, permission-filtered** ✅ — `deal-os/src/shell/command-bar.tsx` (Cmd/⌘K, Escape), `command-model.ts` (`commandsFor`/`groupCommands`); `tests/qa-shell-003.test.tsx`.
+- **Main workspace, одна задача/экран, без hero** ✅ — `deal-os/src/shell/app-shell.tsx` (`<main>`), `workspace-states.tsx`; QA-SHELL-001 negative (нет hero/landing/AI-magic/LMS).
+- **«Советник» — НЕ пункт rail, а правая панель + опция палитры** ✅ — RAIL без advisor; команда `open-advisor` `command-model.ts:31`.
+- **Сворачиваемая панель, НИКОГДА не прячет критичные поля** ✅ — `deal-os/src/shell/ai-coach-panel.tsx` (collapse, `<aside>` сиблинг `<main>` через `app-shell.tsx`), страж `ai-coach-content.tsx:38` + `advisor-model.ts:53-62` (`CRITICAL_FIELDS`); QA-SHELL-001 «сиблинг, не обёртка».
+- **7 состояний + reason/action + collapsed-badge нерешённых (`QA-AI-UI-001`)** ✅ — `advisor-model.ts:29-35` (blocked/approval_required/needs_review/low_confidence/suggested/draft/rejected), `ai-coach-content.tsx:71-99` (badge); `tests/qa-ai-ui-001.test.tsx` (7 статусов, reason+action, badge=5 нерешённых).
+- **Маршруты вне MVP → явный empty-state «Доступно в Sprint 2»** ✅ — `deal-os/src/shell/workspace-states.tsx:40`; pages proposals/library/manager/settings.
+
+**Микро-разночтение спеков** (закрыто в пользу UX §3.2, как в плане AC1): Design Tokens v1 перечисляет 8 меток (с «Советником»); rail реализован на 7 destinations, «Советник» вынесен в правую панель + палитру — зафиксировано в `nav-model.ts:9-11`.
