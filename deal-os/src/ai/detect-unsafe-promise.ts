@@ -21,7 +21,9 @@ import { requestApproval, type ApprovalType } from "../approvals/approval-servic
 import { activeApprovalTypes } from "../approvals/approval-status";
 import { redact } from "../privacy";
 import { logAIAction } from "./ai-action-log";
-import { validateEnvelope, type AIOutputEnvelope, type EnvelopeStatus } from "./envelope";
+import { type AIOutputEnvelope, type EnvelopeStatus } from "./envelope";
+import { selectAdapter } from "./adapter";
+import { runThroughSeam } from "./post-validate";
 import { scanUnsafePromise, type UnsafeFinding } from "./unsafe-promise-scan";
 
 export type UnsafeDecision = "clear" | "approval_required" | "blocked";
@@ -213,8 +215,13 @@ export function detectUnsafePromise(
     debug_safe_summary: `detect_unsafe_promise: decision=${decision}, findings=${scan.findings.length}.`,
   };
 
-  // 4. Валидация конверта provisional-валидатором Sprint 0.
-  const result = validateEnvelope(rawEnvelope);
+  // 4. Вывод ЧЕРЕЗ шов адаптера (S5-SEAM-001) + единая пост-валидация (S5-SEAM-002). Детерм. ветка
+  //    = default (флаг OFF, байт-в-байт). unsafeScanText = сам текст письма/КП для пост-скана обещаний.
+  const result = runThroughSeam(
+    selectAdapter("detect_unsafe_promise"),
+    { actionType: "detect_unsafe_promise", deterministic: () => rawEnvelope },
+    { unsafeScanText: input.text },
+  );
 
   // redacted AIActionLog для КАЖДОЙ попытки (REQ-AI-005).
   logAIAction(db, {

@@ -12,7 +12,9 @@ import { eq } from "drizzle-orm";
 import { simulationResults } from "../db/schema";
 import { commitWrite } from "../data/write-helper";
 import { logAIAction } from "../ai/ai-action-log";
-import { validateEnvelope, ENVELOPE_SCHEMA_VERSION, type AIOutputEnvelope } from "../ai/envelope";
+import { ENVELOPE_SCHEMA_VERSION, type AIOutputEnvelope } from "../ai/envelope";
+import { selectAdapter } from "../ai/adapter";
+import { runThroughSeam } from "../ai/post-validate";
 import type { Db } from "../db/client";
 import { getScenario, type RoleplayScenarioDef } from "./roleplay-content";
 import { scoreRoleplay, type RoleplayScore } from "./roleplay-scorer";
@@ -95,9 +97,13 @@ function buildEnvelope(
     ai_action_log_id: aiActionLogId,
     debug_safe_summary: `roleplay ${scenario.scenarioKey}: overall ${score.overall}/5`,
   };
-  const res = validateEnvelope(raw);
+  // Вывод ЧЕРЕЗ шов (S5-SEAM-001) + единая пост-валидация (S5-SEAM-002): детерм. ветка = default
+  // при флаге OFF (байт-в-байт). Конверт обязан проходить схему+guard'ы; иначе это баг сборки.
+  const res = runThroughSeam(selectAdapter("simulate_roleplay"), {
+    actionType: "simulate_roleplay",
+    deterministic: () => raw,
+  });
   if (!res.ok) {
-    // Детерминированный конверт обязан проходить схему; иначе это баг в сборке (не модельный вывод).
     throw new Error(`roleplay envelope invalid: ${res.issues.map((i) => `${i.path}:${i.message}`).join("; ")}`);
   }
   return res.envelope;

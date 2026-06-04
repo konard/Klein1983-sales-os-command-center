@@ -93,11 +93,11 @@ Manager Desk / коучинг (`REQ-TRAIN-006`, M7) · Handoff Builder + Deliver
 - [x] `S5-EVAL-004` — единый прогон `runEval` + команда `npm run eval` (входит в `test:run`/CI); провайдер-независим (OFF). Карта покрытия + манифест `release-blocking.ts`.
 - _Зависит:_ envelope + eval-harness/fixtures (Sprint 0, готовы), детерминированные адаптеры (Sprint 1/3/4). _Gate:_ `AIG-EVAL-*` release-min, Golden §21, `AIG-NEG-*`, `QA-RB-001/002/005/006`, Roadmap §9 (M6 deterministic) — AC1–AC4 ✅.
 
-### Ф2: Context assembler + adapter seam (фундамент живого) — backlog 13
-- [ ] `S5-CTX-001` — детерминированный context-assembler: по ID + правам собирает Deal/Approval/Proposal/Library/source-note summaries (REQ-AI-008); entity-guard внутри; redacted; недоступное actor'у не попадает; недоверенный клиентский текст оборачивается как evidence-only (§9.1).
-- [ ] `S5-SEAM-001` — интерфейс `AIAdapter` (`complete(request) → raw`); детерминированная ветка (существующие конверты) — default; рефактор `review-call`/`detect-unsafe-promise`/roleplay так, чтобы они ходили через шов; при OFF поведение **байт-в-байт** как сейчас (регрессия прежних тестов зелёная).
-- [ ] `S5-SEAM-002` — единая пост-валидация после ЛЮБОГО адаптера: `validateEnvelope` + guard pre/post (unsafe-promise scan, injection-scan, approval-gate, redaction, no-external-send); один путь для детерм. и живого.
-- _Зависит:_ Ф1 (гейт как страховка регрессии), envelope/redaction/guard'ы/approval-service. _Gate:_ REQ-AI-008/001/004, `QA-SEC-008`, регрессия ИИ-тестов — AC5–AC7.
+### Ф2: Context assembler + adapter seam (фундамент живого) — backlog 13 — ✅ ЗАКРЫТА (2026-06-05)
+- [x] `S5-CTX-001` — детерминированный context-assembler: по ID + правам собирает Deal/Approval/Proposal/Library/source-note summaries (REQ-AI-008); entity-guard внутри; redacted; недоступное actor'у не попадает; недоверенный клиентский текст оборачивается как evidence-only (§9.1).
+- [x] `S5-SEAM-001` — интерфейс `AIAdapter` (`complete(request) → raw`); детерминированная ветка (существующие конверты) — default; рефактор `review-call`/`detect-unsafe-promise`/roleplay так, чтобы они ходили через шов; при OFF поведение **байт-в-байт** как сейчас (регрессия прежних тестов зелёная).
+- [x] `S5-SEAM-002` — единая пост-валидация после ЛЮБОГО адаптера: `validateEnvelope` + guard pre/post (unsafe-promise scan, injection-scan, approval-gate, redaction, no-external-send); один путь для детерм. и живого.
+- _Зависит:_ Ф1 (гейт как страховка регрессии), envelope/redaction/guard'ы/approval-service. _Gate:_ REQ-AI-008/001/004, `QA-SEC-008`, регрессия ИИ-тестов — AC5–AC7 ✅.
 
 ### Ф3: Живой OpenAI-adapter за флагом (этап D) + triggered regression (E) — backlog 13
 - [ ] `S5-LIVE-001` — OpenAI live-adapter за шов `AIAdapter`: гранулярные флаги на действие под мастер-переключателем, OFF по умолчанию; ключ из `.env.local` (Канал 3), ленивый импорт; OFF → нет вызова/ключа. Минимальный prompt-skeleton (§9.3) + route instruction на действие; клиентский текст — как untrusted data.
@@ -195,8 +195,23 @@ _Заполняется при закрытии каждой фазы: self-audi
 
 **Граница (осознанная):** 4 негатива (012/013/014/015) закрыты golden-конвертом, а не прогоном сканера, — формулировки §22 превосходят детерминированный сканер Sprint 3, а `suggest_offer` появится в Ф4. Это зафиксировано в карте покрытия и в манифесте (`kind: golden`); не пропуск, а acceptance-цель живого ИИ. Альтернатива (расширять regex сканеров) отклонена ради нулевого регресс-риска в Ф1.
 
+### Ф2 — Context assembler + adapter seam · `S5-CTX-001/SEAM-001/SEAM-002` · ✅ ЗАКРЫТА (2026-06-05)
+**Тулчейн (от чистого reset):** typecheck ✅ · lint ✅ · test **438/438** (59 файлов; +2 файла/+23 теста) · build ✅ · `npm run eval` **53/53** ✅. Прежние 415 тестов зелёные БЕЗ правок (регрессия = байт-в-байт при флаге OFF).
+
+**Статус AC:**
+- **AC5 ✅** — детерминированный context-assembler собирает ПО ID и ПО ПРАВАМ: Deal (loadVisibleDeal — entity-guard внутри), активные approval-снимки (только доступной сделки/КП; истёкшие исключены), секции КП (buildProposalSections), approved library (не-approved → omitted), discovery-заметки как **evidence-only** (§9.1) с пред-детектом инъекций; всё redacted; недоступное actor'у → `omitted` без раскрытия. [src/ai/context-assembler.ts](../deal-os/src/ai/context-assembler.ts), [tests/s5-ctx-assembler.test.ts](../deal-os/tests/s5-ctx-assembler.test.ts) (10 тестов). _Проверка: REQ-AI-008, QA-SEC-008._
+- **AC6 ✅** — adapter-seam `AIAdapter` ([src/ai/adapter.ts](../deal-os/src/ai/adapter.ts)): `complete(request)→raw`; `deterministicAdapter` = default (`selectAdapter` без override); 3 маршрута ходят через шов — [review-call.ts:233](../deal-os/src/ai/review-call.ts), [detect-unsafe-promise.ts:218](../deal-os/src/ai/detect-unsafe-promise.ts), [roleplay-service.ts:100](../deal-os/src/training/roleplay-service.ts). При OFF поведение **байт-в-байт** (тест: `runThroughSeam(детерм.)` == `validateEnvelope`); регрессия прежних ИИ-тестов зелёная. [tests/s5-seam.test.ts](../deal-os/tests/s5-seam.test.ts). _Проверка: D-020, регрессия review-call/detect-unsafe/roleplay._
+- **AC7 ✅** — единая пост-валидация для вывода ЛЮБОГО адаптера ([src/ai/post-validate.ts](../deal-os/src/ai/post-validate.ts)): `validateEnvelope` + 5 серверных guard'ов (injection §19.2, unsafe-promise §12-13, approval-gate §16, no-external-send REQ-AI-004, redaction §18); guard'ы только ЭСКАЛИРУЮТ → `validation_failed` (не переписывают конверт). Живой-подобный адаптер с policy-invalid выводом тоже → `validation_failed` (non-waivable 1: живой не обходит guard). [tests/s5-seam.test.ts](../deal-os/tests/s5-seam.test.ts) (13 тестов). _Проверка: REQ-AI-001/004, §9.2._
+
+**Verification (3 шага):** (1) ошибок нет — typecheck/lint/test/build/eval зелёные; (2) guard'ы реально блокируют — 6 контрольных policy-invalid кейсов (external-send/unsafe/approval/injection/redaction/malformed) → validation_failed, чистый → ok; (3) провайдер-независимо — флаг живого ИИ не вводился (Ф3), шов default-детерминированный, eval-гейт зелёный без живой модели.
+
+**Impact Analysis (4):** (1) регрессия — прежние 415 тестов зелёные, правок в них нет; единственная точка касания трёх маршрутов — замена `validateEnvelope(raw)` → `runThroughSeam(deterministicAdapter, …)`, на корректном детерм. конверте результат идентичен; (2) side effects — новые `context-assembler.ts`/`adapter.ts`/`post-validate.ts` + `ActionType` экспорт в envelope.ts (без изменения схемы); сканеры/redaction/approval-service/proposal-sections/library НЕ тронуты; (3) think-ahead — assembler = вход живого OpenAI-adapter (Ф3, REQ-AI-008), `selectAdapter(override)` = точка инъекции живого за флагом, пост-валидация = ОДИН путь для живого вывода (Ф3 S5-LIVE-002); (4) совместимость — envelope-канон провайдер-нейтрален (D-020); шов не подгонялся под формат провайдера.
+
+**Граница (осознанная):** approval-scope сборщика СТРОГО ограничен доступными сделкой+КП (свободный `approvalEntityIds` убран ради permission-safety QA-SEC-008). Guard unsafe-promise сканирует `output_claims` + явный `unsafeScanText` (не произвольный `data`) — исключает ложные срабатывания на детерм. конвертах; живой путь (Ф3) передаёт черновик модели в `unsafeScanText`. Точка безопасной остановки Ф2 (ветвь В) достигнута: детерминированный выход-гейт M6 + шов готовы, живой adapter — Ф3.
+
 ## Корректировки
 _(сюда пишутся отклонения от плана по ходу)_
+- Ф2: добавлен экспорт `type ActionType` в `src/ai/envelope.ts` (нужен швом; схема §7.1 не менялась). `assembleContext` не вызывается ВНУТРИ трёх детерм. маршрутов (они уже грузят свой контекст) — assembler standalone, его потребитель = живой adapter Ф3; так сохранён байт-в-байт при OFF.
 
 ## Итог Sprint 5 (Шаг 6.5)
 _(заполняется при закрытии — сводный статус AC, тулчейн от чистого reset, ветвь исхода А/Б/В, коммиты, handover)_

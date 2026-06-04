@@ -30,6 +30,7 @@ export const ACTION_TYPES = [
   "simulate_roleplay",
   "suggest_offer",
 ] as const;
+export type ActionType = (typeof ACTION_TYPES)[number];
 
 export const RISK_CODES = [
   "UNAPPROVED_PRICE",

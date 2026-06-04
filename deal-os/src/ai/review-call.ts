@@ -19,10 +19,11 @@ import { redact } from "../privacy";
 import { canViewDeal, EntityAccessError, type CurrentUser } from "../auth/entity-guard";
 import { loadVisibleDeal } from "../deals/deal-access";
 import {
-  validateEnvelope,
   type AIOutputEnvelope,
   type EnvelopeStatus,
 } from "./envelope";
+import { selectAdapter } from "./adapter";
+import { runThroughSeam } from "./post-validate";
 import { logAIAction } from "./ai-action-log";
 import { scanInjection } from "../discovery/injection-scan";
 import {
@@ -228,8 +229,15 @@ export function runReviewCall(
     debug_safe_summary: `review_call: notes=${notes.length}, extractions=${extractions.length}, injection=${injection.found}.`,
   };
 
-  // 2. Валидация конверта provisional-валидатором Sprint 0. Любой malformed → validation_failed.
-  const result = validateEnvelope(rawEnvelope);
+  // 2. Вывод идёт ЧЕРЕЗ шов адаптера (S5-SEAM-001): детерминированная ветка = default при флаге OFF,
+  //    поведение байт-в-байт. Единая пост-валидация (S5-SEAM-002) = validateEnvelope + guard'ы;
+  //    недоверенный corpus передаётся для пред-детекта инъекций (§9.2). Любой malformed/policy →
+  //    validation_failed (до UI не доходит, REQ-AI-001).
+  const result = runThroughSeam(
+    selectAdapter("review_call"),
+    { actionType: "review_call", deterministic: () => rawEnvelope },
+    { untrustedText: corpus },
+  );
 
   // 3. redacted AIActionLog — для КАЖДОЙ попытки (включая validation_failed), REQ-AI-005.
   logAIAction(db, {

@@ -32,7 +32,7 @@ envelope-валидатор (провайдер-нейтральный кано�
 |---|---|---|---|---|
 | Ф0 Pre-flight (флаги + конфиг ключа + seam-задел + seed-parity) | — (S5-DEC-001) + ai-flags + openai dep | — | — | ⬜ (флаги/ключ/SDK — в Ф3; seed-parity подтверждён в Ф1) |
 | Ф1 Eval runner C (golden + negative + долг №3) | S5-EVAL-001/002/003/004 | AC1–AC4 ✅ | M6 (backlog 13) | ✅ 2026-06-04 (test 415/415, build ✓, `npm run eval` ✓; долг №3 закрыт; сканеры не тронуты) |
-| Ф2 Context assembler + adapter seam | S5-CTX-001, S5-SEAM-001/002 | AC5–AC7 | M6 (backlog 13) | ⬜ |
+| Ф2 Context assembler + adapter seam | S5-CTX-001, S5-SEAM-001/002 | AC5–AC7 ✅ | M6 (backlog 13) | ✅ 2026-06-05 (test 438/438, build ✓, eval 53/53; 3 маршрута через шов байт-в-байт; assembler permission-filtered) |
 | Ф3 Живой OpenAI-adapter за флагом (D) + triggered regression (E) | S5-LIVE-001/002/003 | AC8–AC10 | M6 (backlog 13) | ⬜ |
 | Ф4 Живые ИИ-действия + UI-состояния + аналитика | S5-AI-001/002/003/004 | AC11–AC14 | M6 (backlog 13) | ⬜ |
 | Ф5 Сквозной прогон + evidence + визуал | S5-QA-001/002 | AC15 + exit-gate M6 | M6 close + R3-часть | ⬜ |
