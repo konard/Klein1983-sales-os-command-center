@@ -32,7 +32,7 @@ entity-guard · `commitWrite` (write-helper) · privacy/redaction · envelope + 
 | Ф1 Письма (draft-only + cadence + unsafe-scan) | S3-FU-001/002/003 | AC1–AC5 ✅ | M4 (backlog 7) | ✅ 2026-06-04 (test 259/259, build ✓, smoke ✓) |
 | Ф2 Согласования (queue + invalidate + протухание) | S3-APR-001/002 | AC6–AC7 ✅ | M4 (backlog 8) | ✅ 2026-06-04 (test 270/270, build ✓, smoke ✓) |
 | Ф3 Готовность + сборка КП | S3-PROP-001/002/003 | AC8–AC12 ✅ | M4 (backlog 9) | ✅ 2026-06-04 (test 295/295, build ✓, smoke ✓) |
-| Ф4 Выгрузка (Markdown/HTML + ExportLog) | S3-EXP-001 | AC13 | M4 (backlog 9) | ⬜ |
+| Ф4 Выгрузка (Markdown/HTML + ExportLog) | S3-EXP-001 | AC13 ✅ | M4 (backlog 9) | ✅ 2026-06-04 (test 305/305, build ✓, smoke ✓) |
 | Ф5 Сквозной прогон + evidence + визуал | S3-QA-001/002 | AC14–AC15 + exit-gate | M4 close + R2 | ⬜ |
 
 > Правило середины-провала: застрял в таймбоксе → закоммить рабочее, заглуши зависящий контракт, выбери ветвь А/Б/В. **Точка безопасной остановки — граница Ф2** (ветвь Б, D-031). Контекст 40–60%.

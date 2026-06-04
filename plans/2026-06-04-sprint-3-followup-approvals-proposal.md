@@ -97,8 +97,8 @@
 - [x] `S3-PROP-003` — Proposal QA: детерминированные gates + `detect_unsafe_promise`; unsafe ROI/autonomy/guaranteed → `blocked`/needs_review; redacted AIActionLog.
 - _Зависит:_ Ф2 (approval-статус), Sprint 1 (deals/chaos/loss/risk + envelope), таблицы `proposal_drafts/sections` (готовы). _Gate:_ `QA-PROP-001/004/005/006`, `QA-RB-002/003/008`, `AIG-EVAL-005/006/007/008`, Golden 21.1/21.3, `QA-PROP-LIB-004`.
 
-### Ф4: Выгрузка (Markdown/HTML + ExportLog) — backlog 9
-- [ ] `S3-EXP-001` — экспорт route: Markdown + HTML в файл ТОЛЬКО после прохождения readiness-gate; запись `ExportLog` + `AuditLog` + `AnalyticsEvent` с content-hash и safe summary; **нет внешней отправки** (только локальный файл + `sent_manually` маркер). PDF — отложен (Should), явный «PDF недоступен» warning.
+### Ф4: Выгрузка (Markdown/HTML + ExportLog) — backlog 9 — ✅ ЗАКРЫТА (2026-06-04)
+- [x] `S3-EXP-001` — экспорт route: Markdown + HTML в файл ТОЛЬКО после прохождения readiness-gate; запись `ExportLog` + `AuditLog` + `AnalyticsEvent` с content-hash и safe summary; **нет внешней отправки** (только локальный файл + `sent_manually` маркер). PDF — отложен (Should), явный «PDF недоступен» warning.
 - _Зависит:_ Ф3 (gate), новая таблица `export_logs`. _Gate:_ `QA-FLOW-006`, `QA-EXPORT-001..005`, `QA-RB-003/004`, `AIG-EVAL-006`.
 
 ### Ф5: Сквозной прогон + evidence + визуал/a11y + demo-readout — M4 close + R2
@@ -267,3 +267,28 @@ _Заполняется при закрытии каждой фазы: self-audi
 - Library = ТОЛЬКО seeded approved-заглушки (offer/ICP/claims/glossary) поверх approvals-таблицы (без отдельной таблицы — её заводит M5). Предикат одобренности переиспользует единый `isApprovalActive`.
 - Найден и исправлен латентный баг guardrail-скана (кириллица в `\w`): затрагивал hard-block ROI/outcome; фикс точечный (только семейство «гаранти»), прочие `\w`-паттроны скана не трогал (вне объёма; зелёные тесты не зависят от них).
 - a11y/визуальный smoke и сквозной E2E «от сделки до КП» — Ф5 (AC14–AC15).
+
+---
+
+### Ф4 — Выгрузка (Markdown/HTML + ExportLog) · `S3-EXP-001` · ✅ ЗАКРЫТА (2026-06-04)
+
+**Тикеты:** `S3-EXP-001` (export route + рендереры + ExportLog + маркер sent_manually). **Закрывает:** **AC13**. **Код (новое):** `deal-os/src/proposal/proposal-export.ts` (рендереры Markdown/HTML + `exportProposal` + `markProposalSentManually`) + route `app/api/proposals/[proposalId]/export/route.ts`; таблица `export_logs` (заведена в Ф0) получила логику.
+
+**Verification (3 шага):**
+1. **Типы/сборка/линт:** `npm run typecheck` — чисто; `npm run lint` — чисто; `npm run build` — успешно, добавлен маршрут `/api/proposals/[proposalId]/export`.
+2. **Тесты:** `npm run test:run` — **305/305 зелёные** (было 295; +10: `qa-export-003-005` — успех md/html, content-hash детерминизм, defense-in-depth блок (нет входов / нет approval / подмена флага), PDF-warning, sent_manually, приватность). Прежние 295 не затронуты.
+3. **Runtime-smoke (`db:reset`→`db:seed` + сервисный прогон):** export_ready → md/html **файл на диске** + content-hash; missing_inputs → **blocked, файла нет**, safe summary блокеров включает `GUARANTEED_ROI,VAGUE_AI_AUTONOMY,…,readiness_blocked`; pdf → «PDF недоступен»; mark_sent после экспорта → `sent_manually`.
+
+**Impact Analysis (4):**
+- **Что трогали:** новый сервис `src/proposal/proposal-export.ts` (чистые рендереры + enforce-обёртка над `runProposalQa`) + один route. Ничего из Ф1–Ф3 не переписано.
+- **Совместимость Sprint 0–3:** ПЕРЕИСПОЛЬЗОВАНЫ без правок `runProposalQa` (Ф3 gate+QA), `buildProposalSections` (Ф3 секции/метки), `commitWrite` (audit+analytics+redaction), entity-guard, `safeHash`, схема `export_logs`. Все записи (ExportLog/Audit/Analytics) — только через `commitWrite`; в лог уходят content-hash + safe summary, не сырьё (REQ-SEC-004/005).
+- **Регрессии:** нет — 295 прежних зелёные. Route добавлен, существующие не тронуты. `qa-no-external-send` (структурный) проходит: запись только в локальный файл (`writeFileSync`), `fetch` в route отсутствует, исходящих транспортов нет.
+- **Scope-контроль:** только выгрузка. НЕ затащены: PDF (Should — явный warning, не реализован), Proposal Studio UI/предпросмотр и сквозной E2E (Ф5), внешние отправки (нет). 
+
+**Статус AC13 ✅** (Markdown/HTML экспорт в файл только после gates; ExportLog+Audit+Analytics с content-hash и safe summary; нет внешних отправок; PDF отложен):
+- Enforce gate (defense-in-depth, не доверяет UI-флагу) — `proposal-export.ts:208` (`exportProposal` прогоняет `runProposalQa`, файл пишется ТОЛЬКО при `passed`); рендереры — `proposal-export.ts:50` (`renderProposalMarkdown`) / `proposal-export.ts:74` (`renderProposalHtml`); content-hash — `proposal-export.ts:251` (`safeHash`); ExportLog+Audit+Analytics — `proposal-export.ts:118` (`writeExportLog` через `commitWrite`); blocked-путь пишет `status="blocked"` + safe summary, БЕЗ файла; PDF → `proposal-export.ts:217` warning «PDF недоступен»; нет внешней отправки — только локальный файл + `markProposalSentManually` (`proposal-export.ts:284`). `tests/qa-export-003-005.test.ts`; route `app/api/proposals/[proposalId]/export/route.ts`.
+
+**Заметки/честные ограничения Ф4:**
+- Файл пишется локально в `data/exports/` (route) либо в переданный `exportDir` (тесты — tmp). Каталог не коммитится; внешней отправки нет (QA-RB-004).
+- `markProposalSentManually` ставит `proposalDrafts.status="sent_manually"` (free-text статус, без новой колонки/миграции); разрешён только при наличии успешной выгрузки (`succeeded` ExportLog).
+- Полный сквозной E2E «от сделки до КП» от чистого reset + demo-readout + a11y/визуал — Ф5 (AC14–AC15).
