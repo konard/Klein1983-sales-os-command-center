@@ -32,7 +32,7 @@ entity/route-guard + roles (delivery) · deal-access (`loadVisibleDeal`) · appr
 |---|---|---|---|---|
 | Ф0 Pre-flight (миграция handoffs/delivery_notes/coaching_tasks + seed-задел) | — (S6-DEC-001) + миграция | — | — | ✅ 2026-06-05 (миграция 0005; seed 84, идемпотентно; манифест не тронут) |
 | Ф1 Handoff Builder + Delivery-граница | S6-HAND-001/002/003/004 | AC1–AC4 ✅ | M7 (backlog 14) | ✅ 2026-06-05 (test 523/523, build ✓, eval 56/56 при OFF; серверная граница Delivery + негативный тест; completeness-гейт + читаемые причины; quality-flag→coaching task) |
-| Ф2 Облегчённый Manager Desk | S6-MGR-001/002/003/004 | AC5–AC8 | M7 (backlog 15) | ⬜ |
+| Ф2 Облегчённый Manager Desk | S6-MGR-001/002/003/004 | AC5–AC8 ✅ | M7 (backlog 15) | ✅ 2026-06-05 (test 537/537, build ✓, eval 56/56 при OFF; недельный обзор метрика→действие, нет vanity; coaching task из источника; не-надзорный контент-аудит) |
 | Ф3 Audit/log UI + упрочнение | S6-HARD-001/002/003/004 | AC9–AC12 | M7 (backlog 16) | ⬜ |
 | Ф4 Сквозной прогон + a11y + RC-readout | S6-QA-001/002 | AC13–AC15 + exit-gate M7 | M7 close + R4 (RC) | ⬜ |
 

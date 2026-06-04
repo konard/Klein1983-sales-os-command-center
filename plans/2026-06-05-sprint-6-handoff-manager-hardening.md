@@ -89,12 +89,12 @@
 - [x] `S6-HAND-004` — quality-flag: Delivery → quality_issue заметка + coaching task через `commitWrite` (`coaching_task_assigned`); без тихой мутации сделки.
 - _Зависит:_ deal-access, approval-service, entity-guard, commitWrite, redaction (Sprint 0–3). _Gate:_ REQ-HAND-001..004, QA-HAND-001..004, QA-SEC-003 — AC1–AC4 ✅. **Точка остановки В достигнута.**
 
-### Ф2: Облегчённый Manager Desk — backlog 15 — руководительский слой
-- [ ] `S6-MGR-001` — weekly-review aggregate-service: застрявшие сделки, просроченные касания (followup cadence), провалы гейта КП (proposal readiness), качество передач (Ф1 completeness), пробелы readiness/ролевых (training), согласования (approval-service); по правам; пустые данные → читаемое состояние (REQ-MGR-001).
-- [ ] `S6-MGR-002` — связь метрика→действие: каждый агрегат несёт ссылку на действие (drill/approval/deal review/library/coaching task); нет vanity-метрик; негативный кейс (метрика без действия → предупреждение) (REQ-MGR-002).
-- [ ] `S6-MGR-003` — coaching task из источника: назначение из риска сделки / пробела ролевых / проблемы касания / проблемы передачи; drill source link (REQ-MGR-004, REQ-TRAIN-006); переиспользуем CoachingTask-модель Ф1.
-- [ ] `S6-MGR-004` — non-surveillance копирайт/IA: контент кадрирует коучинг, не надзор (REQ-MGR-005, R-017); контент-аудит как тест.
-- _Зависит:_ Ф1 (качество передач, coaching task), today/manager aggregates, readiness/roleplay, followup, proposal, approval-service. _Gate:_ REQ-MGR-001/002/004/005, REQ-TRAIN-006, QA-MGR-001/002/004, QA-UX-MGR-005, QA-FLOW-011 — AC5–AC8. **Точка остановки Б.**
+### Ф2: Облегчённый Manager Desk — backlog 15 — руководительский слой — ✅ ЗАКРЫТА (2026-06-05)
+- [x] `S6-MGR-001` — weekly-review aggregate-service: застрявшие сделки, просроченные касания, провалы гейта КП, качество передач (Ф1), пробелы readiness/ролевых, согласования, открытые коуч-задачи; по правам; пустые данные → читаемое состояние (REQ-MGR-001).
+- [x] `S6-MGR-002` — связь метрика→действие: `makeMetric` гарантирует действие+причину (иначе VanityMetricError); нет vanity (REQ-MGR-002).
+- [x] `S6-MGR-003` — coaching task из источника: `managerAssignCoaching` (leadership/admin) + drill source link (reviewId) + маршрут `/api/manager/coaching-tasks` (REQ-MGR-004, REQ-TRAIN-006).
+- [x] `S6-MGR-004` — non-surveillance копирайт/IA: `SURVEILLANCE_TERMS` + контент-аудит как тест (REQ-MGR-005, R-017).
+- _Зависит:_ Ф1 (качество передач, coaching task), today/manager aggregates, readiness/roleplay, followup, proposal, approval-service. _Gate:_ REQ-MGR-001/002/004/005, REQ-TRAIN-006, QA-MGR-001/002/004, QA-UX-MGR-005, QA-FLOW-011 — AC5–AC8 ✅. **Точка остановки Б достигнута.**
 
 ### Ф3: Audit/log UI + упрочнение — backlog 16
 - [ ] `S6-HARD-001` — audit/AI log UI: отредактированные сводки/статус/риск/сущность из AuditLog/AIActionLog; permission-filtered; не сырые промпты/секреты/PII (REQ-SEC-006, QA-AUDIT-006, QA-RB-006).
@@ -187,6 +187,19 @@ _Заполняется при закрытии каждой фазы: self-audi
 **Impact Analysis (4):** (1) регрессия — прежние 492 теста зелёные, правок в них нет (Ф1 — чистое дополнение); (2) side effects — новые таблицы handoffs/delivery_notes/coaching_tasks + миграция 0005 + новые модули handoff/* и coaching/* + 3 тест-файла + 3 seed-фикстуры (won deal/handoff/coaching task; манифест не тронут — parity по обязательным id); entity-guard/approval-service/redaction/commitWrite НЕ переписаны; (3) think-ahead — `coaching_tasks` и weekly-источники (completeness/handoff quality) — вход Ф2 «стол менеджера»; delivery-проекция — вход E2E QA-FLOW-008 (Ф4); (4) совместимость — все мутации через commitWrite (audit+analytics), доступ через entity-guard; `canViewDeal` для delivery не менялся (delivery-путь обособлен в handoff-access, deal-приватность цела).
 
 **Граница (осознанная):** unsaved-recovery редактора передачи и error/retry экраны — Ф3 (S6-HARD). Браузерный клик-E2E — S7 (D-042); Ф1 покрыта сервис/компонентными тестами. Точка безопасной остановки Ф1 (ветвь В) достигнута: безопасная передача в Delivery готова и проверена.
-### Ф2 — Облегчённый Manager Desk · `S6-MGR-001..004` · ⬜ не начата
+### Ф2 — Облегчённый Manager Desk · `S6-MGR-001..004` · ✅ ЗАКРЫТА (2026-06-05)
+**Тулчейн (от чистого reset):** typecheck ✅ · lint ✅ · test **537/537** (69 файлов; +2 файла/+14 тестов) · build ✅ · `npm run eval` **56/56** при OFF ✅. Прежние 523 теста зелёные без правок.
+
+**Статус AC:**
+- **AC5 ✅** — недельный обзор (REQ-MGR-001): `buildManagerReview` — ЧИТАТЕЛЬ-агрегатор поверх готовых доменов (застрявшие сделки, просроченные касания, провалы гейта КП, качество передач Ф1, пробелы готовности/ролевых, согласования, открытые коуч-задачи); по правам (leadership/admin; иначе accessible:false); пустые данные → читаемое «Сейчас нет действий» [src/manager/manager-review-service.ts](../deal-os/src/manager/manager-review-service.ts). _Проверка: QA-MGR-001, QA-FLOW-011, [tests/s6-manager.test.ts](../deal-os/tests/s6-manager.test.ts)._
+- **AC6 ✅** — метрика→действие (REQ-MGR-002): `makeMetric` гарантирует наличие действия (label+href) и причины, иначе `VanityMetricError`; каждая метрика несёт ссылку (drill/approval/deal review/coaching/library); нет vanity [src/manager/manager-review-model.ts](../deal-os/src/manager/manager-review-model.ts). _Проверка: QA-MGR-002._
+- **AC7 ✅** — coaching task из источника (REQ-MGR-004, REQ-TRAIN-006): `managerAssignCoaching` (leadership/admin) → `assignCoachingTask` с `reviewId` (drill source link) через `commitWrite` (`coaching_task_assigned`); маршрут `/api/manager/coaching-tasks` [src/coaching/coaching-service.ts](../deal-os/src/coaching/coaching-service.ts), [src/app/api/manager/coaching-tasks/route.ts](../deal-os/src/app/api/manager/coaching-tasks/route.ts). _Проверка: QA-MGR-004._
+- **AC8 ✅** — не-надзорный копирайт (REQ-MGR-005, R-017): копирайт кадрирует возможности роста + призыв к действию; `SURVEILLANCE_TERMS` + `framingIssues`/`reviewFramingIssues` — контент-аудит как тест (обзор → 0 надзорных слов; аудитор ловит контроль/слежка/слабый/штраф) [src/manager/manager-review-view.tsx](../deal-os/src/manager/manager-review-view.tsx). _Проверка: QA-UX-MGR-005, [tests/s6-manager-ui.test.tsx](../deal-os/tests/s6-manager-ui.test.tsx)._
+
+**Verification (3 шага):** (1) ошибок нет — весь тулчейн зелёный; (2) гарантии реальны — `makeMetric` бросает на vanity (контрольный тест), `reviewFramingIssues` пуст на реальном обзоре И ловит надзорные слова, sales → не accessible; (3) без регресса — eval-гейт при OFF зелёный, прежние 523 теста без правок.
+
+**Impact Analysis (4):** (1) регрессия — прежние 523 теста зелёные, правок нет (Ф2 — дополнение + замена заглушки manager/page.tsx на реальный обзор); (2) side effects — новые модули manager/* + coaching wrapper + 1 маршрут + 2 тест-файла; новых таблиц нет (агрегатор поверх Ф1 + готовых доменов); approval-queue/readiness-history/today-model переиспользованы, не переписаны; (3) think-ahead — обзор + coaching task — вход E2E QA-FLOW-011 (Ф4); метрика «качество передач» опирается на Ф1; (4) совместимость — все мутации через commitWrite; доступ по ролям; коуч-задачи приватны от Delivery (граница Ф1 цела).
+
+**Граница (осознанная):** обзор — снимок на инжектируемый `now` (без фоновых задач, как today/approvals D-033). Полный коучинг-цикл сверх Must-lite — пост-пилот (канон). Точка безопасной остановки Ф2 (ветвь Б) достигнута: Handoff + Manager Desk готовы и проверены; упрочнение/E2E — Ф3/Ф4.
 ### Ф3 — Audit/log UI + упрочнение · `S6-HARD-001..004` · ⬜ не начата
 ### Ф4 — Сквозной прогон + a11y + RC-readout · `S6-QA-001/002` · ⬜ не начата

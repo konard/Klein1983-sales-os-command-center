@@ -93,6 +93,22 @@ export function assignCoachingTask(
 }
 
 const LEADERSHIP = ["head_of_sales", "founder"];
+const MANAGER_ROLES = new Set(["head_of_sales", "founder", "admin"]);
+
+/**
+ * S6-MGR-003 — менеджер назначает коуч-задачу из источника (риск сделки / пробел ролевых / проблема
+ * касания / проблема передачи), drill source link (REQ-MGR-004, REQ-TRAIN-006). Только leadership/admin.
+ */
+export function managerAssignCoaching(
+  db: Db,
+  user: CurrentUser,
+  input: AssignCoachingInput,
+): AssignCoachingResult {
+  if (!MANAGER_ROLES.has(user.role)) {
+    throw new EntityAccessError("coaching_task", "assign");
+  }
+  return assignCoachingTask(db, user, input);
+}
 
 /**
  * Список коуч-задач. ГРАНИЦА (REQ-HAND-003): Delivery и Content Owner — НЕ видят (EntityAccessError).
