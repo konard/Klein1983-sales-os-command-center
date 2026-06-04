@@ -447,3 +447,98 @@ export const libraryEntries = sqliteTable(
     index("idx_library_entries_category").on(t.category),
   ],
 );
+
+/** handoffs (S6-HAND-001, Sprint 6 / M7) — документ передачи выигранной сделки в Delivery.
+ *  Источник полей: Architecture Data Spec §7 (handoffs), Functional REQ-HAND-001/002.
+ *  completeness_score гейтит status='ready' (REQ-HAND-002): без «обещано/не-обещано», процесса,
+ *  рисков или заметок данные/безопасность — ready заблокирован (R-014).
+ *  status (жизненный цикл): draft|ready|accepted|needs_revision.
+ *  Граница Delivery (REQ-HAND-003): Delivery видит ТОЛЬКО ready/accepted/needs_revision (handoff-access.ts);
+ *  приватные коучинг-заметки и сырые ИИ-логи сюда НЕ входят. privacy_class client_confidential (§ privacy). */
+export const handoffs = sqliteTable(
+  "handoffs",
+  {
+    id: text("id").primaryKey(),
+    dealId: text("deal_id")
+      .notNull()
+      .references(() => deals.id),
+    status: text("status").notNull().default("draft"), // draft|ready|accepted|needs_revision
+    businessProblem: text("business_problem"),
+    desiredResult: text("desired_result"),
+    currentProcess: text("current_process"),
+    whereProcessBreaks: text("where_process_breaks"),
+    usersJson: text("users_json"),
+    toolsJson: text("tools_json"),
+    integrations: text("integrations"),
+    dataNotes: text("data_notes"),
+    securityLegalNotes: text("security_legal_notes"),
+    timeline: text("timeline"),
+    budgetStatus: text("budget_status"),
+    promised: text("promised"),
+    mustNotBePromised: text("must_not_be_promised"),
+    risksUnknownsJson: text("risks_unknowns_json"),
+    agreedNextStep: text("agreed_next_step"),
+    materialsSentJson: text("materials_sent_json"),
+    completenessScore: integer("completeness_score"),
+    reviewedByUserId: text("reviewed_by_user_id").references(() => users.id),
+    acceptedByDeliveryUserId: text("accepted_by_delivery_user_id").references(() => users.id),
+    privacyClass: text("privacy_class").notNull().default("client_confidential"),
+    createdAt: text("created_at").notNull().default(now),
+    updatedAt: text("updated_at").notNull().default(now),
+  },
+  (t) => [
+    index("idx_handoffs_deal").on(t.dealId),
+    index("idx_handoffs_status").on(t.status),
+    index("idx_handoffs_completeness").on(t.completenessScore),
+  ],
+);
+
+/** delivery_notes (S6-HAND-003/004, Sprint 6 / M7) — комментарии Delivery к передаче (§7 delivery_notes,
+ *  REQ-HAND-003/004). Delivery может read + add note; quality-issue (note_type='quality_issue') рождает
+ *  coaching task (S6-HAND-004). Только внутренние записи, внешней отправки нет (QA-RB-004). */
+export const deliveryNotes = sqliteTable(
+  "delivery_notes",
+  {
+    id: text("id").primaryKey(),
+    handoffId: text("handoff_id")
+      .notNull()
+      .references(() => handoffs.id),
+    authorUserId: text("author_user_id").references(() => users.id),
+    note: text("note"),
+    noteType: text("note_type").notNull().default("note"), // note|quality_issue
+    status: text("status").notNull().default("open"), // open|resolved
+    createdAt: text("created_at").notNull().default(now),
+    updatedAt: text("updated_at").notNull().default(now),
+  },
+  (t) => [index("idx_delivery_notes_handoff").on(t.handoffId)],
+);
+
+/** coaching_tasks (S6-HAND-004 + S6-MGR-003, Sprint 6 / M7) — действенные коуч-/тренинг-задачи.
+ *  Источник: Architecture Data Spec §7 (coaching_tasks), Functional REQ-MGR-004, REQ-HAND-004, REQ-TRAIN-006.
+ *  Заводится в Ф0 (на неё опираются и Ф1 quality-flag, и Ф2 «стол менеджера»). review_id — ссылка на
+ *  источник (deal review / manager review / handoff quality issue), drill source link (REQ-TRAIN-006).
+ *  task_type: deal_risk|roleplay_gap|follow_up_issue|handoff_quality. status: assigned|completed|cancelled.
+ *  ПРИВАТНО для Delivery: коучинг-задачи Delivery НЕ видит (REQ-HAND-003, handoff-access.ts). */
+export const coachingTasks = sqliteTable(
+  "coaching_tasks",
+  {
+    id: text("id").primaryKey(),
+    assignedToUserId: text("assigned_to_user_id").references(() => users.id),
+    createdByUserId: text("created_by_user_id").references(() => users.id),
+    dealId: text("deal_id").references(() => deals.id),
+    reviewId: text("review_id"),
+    taskType: text("task_type").notNull(), // deal_risk|roleplay_gap|follow_up_issue|handoff_quality
+    title: text("title").notNull(),
+    reason: text("reason"),
+    status: text("status").notNull().default("assigned"), // assigned|completed|cancelled
+    dueAt: text("due_at"),
+    completedAt: text("completed_at"),
+    createdAt: text("created_at").notNull().default(now),
+    updatedAt: text("updated_at").notNull().default(now),
+  },
+  (t) => [
+    index("idx_coaching_assignee_status").on(t.assignedToUserId, t.status),
+    index("idx_coaching_due").on(t.dueAt),
+    index("idx_coaching_deal").on(t.dealId),
+  ],
+);

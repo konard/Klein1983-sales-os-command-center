@@ -15,10 +15,13 @@ import { runMigrations } from "../db/migrate";
 import {
   approvals,
   callReviews,
+  coachingTasks,
   contacts,
   deals,
+  deliveryNotes,
   discoveryNotes,
   followUpDrafts,
+  handoffs,
   learningModules,
   learningProgress,
   libraryEntries,
@@ -39,10 +42,13 @@ import manifest from "./seed-fixture-manifest.v1.json";
 import {
   approvalsSeed,
   callReviewsSeed,
+  coachingTasksSeed,
   contactsSeed,
   dealsSeed,
+  deliveryNotesSeed,
   discoveryNotesSeed,
   followUpDraftsSeed,
+  handoffsSeed,
   learningModulesSeed,
   learningProgressSeed,
   libraryEntriesSeed,
@@ -84,6 +90,9 @@ const SEED_TABLES: { table: SQLiteTable; rows: Record<string, unknown>[] }[] = [
   { table: learningProgress, rows: learningProgressSeed },
   { table: scheduledReviewItems, rows: scheduledReviewItemsSeed },
   { table: readinessSnapshots, rows: readinessSnapshotsSeed },
+  { table: handoffs, rows: handoffsSeed }, // FK: deal_id → deals (M7)
+  { table: deliveryNotes, rows: deliveryNotesSeed }, // FK: handoff_id → handoffs, author → users
+  { table: coachingTasks, rows: coachingTasksSeed }, // FK: assignee/creator → users, deal_id → deals
 ];
 
 /** Все id, которые реально создаёт seed (по всем таблицам). */

@@ -17,10 +17,13 @@
 import type {
   approvals,
   callReviews,
+  coachingTasks,
   contacts,
   deals,
+  deliveryNotes,
   discoveryNotes,
   followUpDrafts,
+  handoffs,
   libraryEntries,
   lossRows,
   manualChaosRows,
@@ -195,6 +198,32 @@ export const dealsSeed: (typeof deals.$inferInsert)[] = [
     nextStep: "Дождаться аппрува цены, затем экспорт КП",
     nextStepOwner: "user_sales_owner",
     proposalReadinessStatus: "approval_pending",
+    privacyClass: "client_confidential",
+  },
+  {
+    // S6 (M7): выигранная сделка, готовая к передаче в Delivery (QA-FLOW-008).
+    id: "deal_won_handoff_ready",
+    teamId: "team_pilot",
+    ownerUserId: "user_sales_owner",
+    title: "Выигранная сделка — передача в Delivery",
+    companyName: "ООО «К запуску»",
+    source: "referral",
+    funnelStage: "won",
+    status: "won",
+    icpFit: "strong",
+    offerFit: "strong",
+    painSummary: "Заявки теряются при ручном переносе между WhatsApp, почтой и Excel.",
+    goalSummary: "Сократить потерю заявок и время первого ответа в пилотном контуре.",
+    processSummary: "Заявки приходят в WhatsApp/почту → менеджер вручную переносит в Excel → теряются.",
+    ownerOfProcess: "Руководитель отдела продаж",
+    economicBuyer: "Финансовый директор",
+    champion: "Руководитель отдела продаж",
+    proposedFirstStep: "Этап 1: единый сбор заявок + авточерновик ответа (человек отправляет).",
+    dataSecurityNotes: "PII не уходит вовне; ИИ только черновики; отправку и согласования делает человек.",
+    riskLevel: "green",
+    nextStep: "Передать в Delivery",
+    nextStepOwner: "user_sales_owner",
+    handoffStatus: "ready",
     privacyClass: "client_confidential",
   },
 ];
@@ -873,5 +902,54 @@ export const readinessSnapshotsSeed: (typeof readinessSnapshots.$inferInsert)[] 
     sourceMetricsJson: JSON.stringify({ basis: "seed_fixture" }),
     createdAt: "2026-05-15T00:00:00.000Z",
     updatedAt: "2026-05-15T00:00:00.000Z",
+  },
+];
+
+// S6-HAND (M7) — передача выигранной сделки в Delivery. Готовая (ready) запись для QA-FLOW-008:
+// заполнены гейт-поля (обещано/не-обещано, процесс, риски, данные/безопасность) → completeness проходит.
+export const handoffsSeed: (typeof handoffs.$inferInsert)[] = [
+  {
+    id: "handoff_deal_won_handoff_ready",
+    dealId: "deal_won_handoff_ready",
+    status: "ready",
+    businessProblem: "Заявки теряются при ручном переносе между каналами.",
+    desiredResult: "Сократить потерю заявок и ускорить первый ответ в пилотном контуре.",
+    currentProcess: "WhatsApp/почта → ручной перенос в Excel → распределение менеджерам.",
+    whereProcessBreaks: "Перенос вручную: часть заявок не доходит до Excel и теряется.",
+    usersJson: JSON.stringify(["Менеджеры отдела продаж", "Руководитель отдела"]),
+    toolsJson: JSON.stringify(["WhatsApp", "Почта", "Excel"]),
+    integrations: "Нет внешних интеграций на первом этапе.",
+    dataNotes: "Контакты клиентов (имя, телефон). PII не уходит вовне.",
+    securityLegalNotes: "ИИ только черновики; отправку и согласования делает человек.",
+    timeline: "Пилот — 4 недели.",
+    budgetStatus: "Подтверждён на пилот.",
+    promised: "Единый сбор заявок + авточерновик ответа на первом этапе.",
+    mustNotBePromised: "Не обещаем автоотправку клиенту и интеграцию с CRM на пилоте.",
+    risksUnknownsJson: JSON.stringify([
+      "Объём входящих заявок в пике не подтверждён",
+      "Качество данных в текущем Excel неизвестно",
+    ]),
+    agreedNextStep: "Kick-off с Delivery, доступ к каналам заявок.",
+    materialsSentJson: JSON.stringify(["КП (PDF)", "Карта процесса"]),
+    completenessScore: 100,
+    privacyClass: "client_confidential",
+  },
+];
+
+export const deliveryNotesSeed: (typeof deliveryNotes.$inferInsert)[] = [];
+
+// S6-HAND-004 / S6-MGR-003 (M7) — пример коуч-задачи (drill source link, REQ-TRAIN-006).
+export const coachingTasksSeed: (typeof coachingTasks.$inferInsert)[] = [
+  {
+    id: "coaching_task_seed",
+    assignedToUserId: "user_sales_owner",
+    createdByUserId: "user_head",
+    dealId: "deal_won_handoff_ready",
+    reviewId: null,
+    taskType: "roleplay_gap",
+    title: "Отработать ролевую на возражение по срокам",
+    reason: "Низкий балл по «следующему шагу» в недавней ролевой — возможность роста.",
+    status: "assigned",
+    dueAt: null,
   },
 ];
