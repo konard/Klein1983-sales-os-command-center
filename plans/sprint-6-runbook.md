@@ -33,7 +33,7 @@ entity/route-guard + roles (delivery) · deal-access (`loadVisibleDeal`) · appr
 | Ф0 Pre-flight (миграция handoffs/delivery_notes/coaching_tasks + seed-задел) | — (S6-DEC-001) + миграция | — | — | ✅ 2026-06-05 (миграция 0005; seed 84, идемпотентно; манифест не тронут) |
 | Ф1 Handoff Builder + Delivery-граница | S6-HAND-001/002/003/004 | AC1–AC4 ✅ | M7 (backlog 14) | ✅ 2026-06-05 (test 523/523, build ✓, eval 56/56 при OFF; серверная граница Delivery + негативный тест; completeness-гейт + читаемые причины; quality-flag→coaching task) |
 | Ф2 Облегчённый Manager Desk | S6-MGR-001/002/003/004 | AC5–AC8 ✅ | M7 (backlog 15) | ✅ 2026-06-05 (test 537/537, build ✓, eval 56/56 при OFF; недельный обзор метрика→действие, нет vanity; coaching task из источника; не-надзорный контент-аудит) |
-| Ф3 Audit/log UI + упрочнение | S6-HARD-001/002/003/004 | AC9–AC12 | M7 (backlog 16) | ⬜ |
+| Ф3 Audit/log UI + упрочнение | S6-HARD-001/002/003/004 | AC9–AC12 ✅ | M7 (backlog 16) | ✅ 2026-06-05 (test 561/561, build ✓, eval 56/56 при OFF; журнал аудита/ИИ — отредактирован + permission-filtered, Delivery закрыт; unsaved-recovery в Handoff без тихой записи; error/retry без трейсов; README — запуск+бэкап) |
 | Ф4 Сквозной прогон + a11y + RC-readout | S6-QA-001/002 | AC13–AC15 + exit-gate M7 | M7 close + R4 (RC) | ⬜ |
 
 > Правило середины-провала: застрял в таймбоксе → закоммить рабочее, выбери ветвь А/Б/В. **Точки безопасной остановки — граница Ф1 (ветвь В) и граница Ф2 (ветвь Б)**; обе = НЕПОЛНЫЙ M7 (недобор → S7), RC только на ветви А (D-041). Контекст 40–60%.

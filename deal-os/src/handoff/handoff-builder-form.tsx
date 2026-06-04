@@ -9,6 +9,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { HandoffRow } from "./handoff-service";
 import type { HandoffBlocker } from "./handoff-model";
+import { useUnsavedRecovery } from "@/shell/use-unsaved-recovery";
+import { UnsavedRecoveryBanner } from "@/shell/unsaved-recovery-banner";
 
 type Status = "idle" | "saving" | "saved" | "error";
 
@@ -51,17 +53,25 @@ function stringToList(s: string): string[] {
     .filter((x) => x.length > 0);
 }
 
+function initialFields(handoff: HandoffRow): Record<string, string> {
+  const init: Record<string, string> = {};
+  for (const f of TEXT_FIELDS) init[f.key] = (handoff[f.key] as string | null) ?? "";
+  for (const f of LIST_FIELDS) init[f.key] = listToString(handoff[f.key] as string | null);
+  return init;
+}
+
 export function HandoffBuilderForm({ dealId, handoff }: { dealId: string; handoff: HandoffRow }) {
   const router = useRouter();
-  const [fields, setFields] = useState<Record<string, string>>(() => {
-    const init: Record<string, string> = {};
-    for (const f of TEXT_FIELDS) init[f.key] = (handoff[f.key] as string | null) ?? "";
-    for (const f of LIST_FIELDS) init[f.key] = listToString(handoff[f.key] as string | null);
-    return init;
-  });
+  // Серверный базис (снимок при загрузке) — для сравнения с черновиком восстановления.
+  const [baseline] = useState<Record<string, string>>(() => initialFields(handoff));
+  const [fields, setFields] = useState<Record<string, string>>(() => initialFields(handoff));
   const [status, setStatus] = useState<Status>("idle");
   const [message, setMessage] = useState<string | null>(null);
   const [blockers, setBlockers] = useState<HandoffBlocker[]>([]);
+
+  // Восстановление несохранённого (REQ-SHELL-005): восстановление НЕ пишет в домен — лишь грузит
+  // черновик в локальный стейт; сохранение остаётся явным.
+  const recovery = useUnsavedRecovery("handoff", dealId, baseline, fields);
 
   function set(key: string, value: string) {
     setFields((prev) => ({ ...prev, [key]: value }));
@@ -89,6 +99,7 @@ export function HandoffBuilderForm({ dealId, handoff }: { dealId: string; handof
       if (res.ok && json.ok) {
         setStatus("saved");
         setMessage("Передача сохранена.");
+        recovery.clear();
         router.refresh();
       } else {
         setStatus("error");
@@ -123,6 +134,7 @@ export function HandoffBuilderForm({ dealId, handoff }: { dealId: string; handof
       if (res.ok && json.ok) {
         setStatus("saved");
         setMessage("Передача помечена готовой.");
+        recovery.clear();
         router.refresh();
       } else {
         setStatus("error");
@@ -137,6 +149,19 @@ export function HandoffBuilderForm({ dealId, handoff }: { dealId: string; handof
 
   return (
     <form onSubmit={save} className="flex flex-col gap-4 rounded-md border border-line p-4">
+      {recovery.recoverable && (
+        <UnsavedRecoveryBanner
+          onRestore={() => {
+            const v = recovery.accept();
+            if (v) {
+              setFields(v);
+              setStatus("idle");
+              setMessage("Черновик восстановлен. Проверьте и нажмите «Сохранить».");
+            }
+          }}
+          onDiscard={recovery.discard}
+        />
+      )}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {TEXT_FIELDS.map((f) => (
           <label key={f.key} className="flex flex-col gap-1">

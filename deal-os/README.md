@@ -61,3 +61,55 @@ npm run db:seed       # идемпотентный seed (мигрирует пр
 - Покрывает training/readiness fixtures и блоки «Сводки дня»/«Сделок, требующих внимания»
   (§15.2 `/api/today`) + safety-фикстуры (инъекция, секреты для редакции, guaranteed ROI,
   red-override, changes_requested). Проверка — `tests/qa-seed-001.test.ts` (QA-SEED-001).
+
+## Локальный запуск для пилота / QA (Sprint 6, M7)
+
+> Аудитория — пилот и QA. Это **режим локального запуска** (Roadmap §16.4, решение D-043):
+> поднять приложение на одной машине, засидировать демо-данные, сделать бэкап. Реальный прогон
+> деплоя и backup-restore drill на машине пилота — Sprint 7 (это уже задокументированный план, не drill).
+
+### Поднять с нуля
+```bash
+nvm use                      # Node 22 (.nvmrc)
+npm install                  # из deal-os/ (better-sqlite3 соберётся под платформу)
+npm run db:reset             # создать чистую БД + применить миграции
+npm run db:seed              # идемпотентно засидировать демо-данные (won deal, handoff-ready, coaching)
+npm run build && npm run start   # прод-режим, http://localhost:3000
+# либо для разработки:  npm run dev
+```
+- **Путь к БД** — env `DB_PATH` (по умолчанию `data/deal-os.db`). Все `*.db*` — в `.gitignore`.
+- **Кто я (роль)** — auth-стаб (`x-deal-os-user-id` или env `DEAL_OS_USER_ID`); пароля/сессии нет
+  (внутренний пилот, продакшн-auth — M8). ID seeded-пользователей см. `src/seed/fixtures.ts`.
+- **Живой ИИ — OFF по умолчанию** (`src/ai/ai-flags.ts`, non-waivable M6). Включать не требуется.
+
+### Проверка перед демо
+```bash
+npm run typecheck && npm run lint && npm run test:run   # зелёные
+npm run eval                                            # eval-гейт при флаге OFF
+```
+
+## Бэкап и восстановление SQLite (Sprint 6, M7)
+
+Простая файловая политика (D-043) — без внешней инфраструктуры. БД — один файл (`$DB_PATH`,
+по умолчанию `data/deal-os.db`); рядом могут лежать `-wal`/`-shm` (журнал WAL).
+
+### Сделать бэкап
+1. **Остановить приложение** (Ctrl-C), чтобы WAL свернулся в основной файл и копия была целостной.
+2. Скопировать файл БД (и журналы, если есть) со штампом времени:
+   ```bash
+   cp data/deal-os.db "backups/deal-os-$(date +%Y%m%d-%H%M%S).db"
+   # если приложение нельзя останавливать — целостный снимок «на горячую»:
+   sqlite3 data/deal-os.db ".backup 'backups/deal-os-hot.db'"
+   ```
+3. Хранить копии **локально** (как и ключи/секреты) — БД содержит клиентские данные, наружу не уходит.
+
+### Восстановить из бэкапа
+1. Остановить приложение.
+2. Заменить рабочий файл копией (удалив устаревшие журналы):
+   ```bash
+   rm -f data/deal-os.db data/deal-os.db-wal data/deal-os.db-shm
+   cp "backups/deal-os-YYYYMMDD-HHMMSS.db" data/deal-os.db
+   ```
+3. Запустить приложение и проверить, что данные на месте (`npm run dev` → открыть `/today`, `/manager`).
+
+> Реальный прогон восстановления на машине пилота (backup-restore drill) — Sprint 7 launch checklist.

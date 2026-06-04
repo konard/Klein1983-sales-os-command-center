@@ -23,8 +23,8 @@ export function CoachingAssignForm({ assignees }: { assignees: { id: string; nam
   const [status, setStatus] = useState<Status>("idle");
   const [message, setMessage] = useState<string | null>(null);
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
+  async function submit(e?: React.FormEvent) {
+    e?.preventDefault();
     if (!title.trim()) {
       setStatus("error");
       setMessage("Укажите, что отработать.");
@@ -109,10 +109,19 @@ export function CoachingAssignForm({ assignees }: { assignees: { id: string; nam
         {message && (
           <p
             className={["text-[13px]", status === "saved" ? "text-success" : status === "error" ? "text-risk" : "text-ink-secondary"].join(" ")}
-            role="status"
+            role={status === "error" ? "alert" : "status"}
           >
             {message}
           </p>
+        )}
+        {status === "error" && (
+          <button
+            type="button"
+            onClick={() => submit()}
+            className="rounded-md border border-line px-3 py-2 text-[13px] font-medium text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent-strong"
+          >
+            Повторить
+          </button>
         )}
       </div>
     </form>
