@@ -21,6 +21,7 @@ import {
   followUpDrafts,
   learningModules,
   learningProgress,
+  libraryEntries,
   lossRows,
   manualChaosRows,
   proposalDrafts,
@@ -44,6 +45,7 @@ import {
   followUpDraftsSeed,
   learningModulesSeed,
   learningProgressSeed,
+  libraryEntriesSeed,
   lossRowsSeed,
   manualChaosRowsSeed,
   proposalDraftsSeed,
@@ -74,6 +76,7 @@ const SEED_TABLES: { table: SQLiteTable; rows: Record<string, unknown>[] }[] = [
   { table: proposalDrafts, rows: proposalDraftsSeed },
   { table: proposalSections, rows: proposalSectionsSeed },
   { table: approvals, rows: approvalsSeed },
+  { table: libraryEntries, rows: libraryEntriesSeed }, // FK: owner/suggested_by → users (после users)
   { table: followUpDrafts, rows: followUpDraftsSeed }, // FK: deal_id → deals, owner_user_id → users
   { table: learningModules, rows: learningModulesSeed },
   { table: quizItems, rows: quizItemsSeed }, // FK: quiz_items.module_id → learning_modules

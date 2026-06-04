@@ -1,15 +1,8 @@
-// S3-PROP-002 (Sprint 3 / M4, AC11) — одобренные library-ЗАГЛУШКИ (D-032). Источник: Functional
-// REQ-LIB-004 («Proposal Studio may use only approved library entries for sensitive claims»),
-// решение S3-DEC-001 / D-032 (засидировать минимум одобренных записей; полный модуль Knowledge
-// Library = M5, БЕЗ CRUD/review-UI/suggestion-loop здесь).
-//
-// Каждая заглушка — одобренная формулировка категории offer/ICP/claims/glossary. «Одобренность»
-// проверяется через ЕДИНЫЙ предикат approval (approval-status.ts): активный approval типа library
-// на сущности library_entry с этим id (seed создаёт его в fixtures.ts). Так guard переиспользует ту
-// же модель, что и остальные согласования — без отдельной таблицы (её заводит M5).
-
-import type { Db } from "../db/client";
-import { hasActiveApproval } from "../approvals/approval-status";
+// S3-PROP-002 → S4-LIB (Sprint 4 / M5) — КАНОН одобренных формулировок (бывшие D-032 заглушки).
+// Источник: Functional REQ-LIB-001/004. С M5 этот массив — НЕ рантайм-guard, а seed-baseline:
+// fixtures.ts материализует его в таблицу `library_entries` (status='approved'), а проверку
+// одобренности и текст заявления отдаёт `library/library-service.ts` (читает таблицу — единый
+// источник правды, S4-DEC-001 / D-036). Здесь остаётся только КОНТЕНТ baseline + helpers для seed.
 
 export type LibraryCategory = "offer" | "icp" | "claims" | "glossary";
 
@@ -66,14 +59,4 @@ export const LIBRARY_STUB_SUMMARY: Record<string, string> = Object.fromEntries(
 
 export function getLibraryStub(id: string): LibraryStub | undefined {
   return BY_ID[id];
-}
-
-/**
- * Одобрена ли library-запись для использования в чувствительном заявлении КП (REQ-LIB-004).
- * true ТОЛЬКО при активном approval типа library на этой записи (approved И не истёк И не revoked).
- * Несуществующая запись или неактивный approval → false (→ UNAPPROVED_LIBRARY_SOURCE).
- */
-export function isLibraryEntryApproved(db: Db, entryId: string, now: string): boolean {
-  if (!BY_ID[entryId]) return false;
-  return hasActiveApproval(db, [entryId], "library", now);
 }

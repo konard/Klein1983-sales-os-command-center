@@ -411,3 +411,39 @@ export const exportLogs = sqliteTable(
     index("idx_export_logs_deal").on(t.dealId),
   ],
 );
+
+/** library_entries (S4-LIB-001, Sprint 4 / M5) — База знаний: одобренный канон формулировок +
+ *  поток предложений. Источник: Functional REQ-LIB-001/002/003 (категории, owner/status/version/
+ *  source/last_reviewed/approval_state, предложение не авто-одобряется), решение S4-DEC-001 / D-036
+ *  (механика целиком + перенос заглушек D-032 в эту таблицу; полный модуль M5).
+ *
+ *  status (жизненный цикл REQ-LIB-002): draft|suggested|review_requested|approved|archived.
+ *  «Одобрено для использования в КП» (REQ-LIB-004) = status='approved' — ставит ТОЛЬКО Content Owner
+ *  через approval-service (non-waivable QA-LIB-003/QA-RB-005; авто-одобрения нет). approval_id —
+ *  ссылка на запись согласования (review request / решение), детерминированно. body — одобренная
+ *  формулировка (чувствительное заявление КП берётся отсюда вместо прежних заглушек). */
+export const libraryEntries = sqliteTable(
+  "library_entries",
+  {
+    id: text("id").primaryKey(),
+    // offer|icp|positioning|objection|script|client_language|glossary|template|claim (REQ-LIB-001)
+    category: text("category").notNull(),
+    title: text("title").notNull(),
+    body: text("body"), // одобренная/предложенная формулировка (источник чувствительного заявления КП)
+    status: text("status").notNull().default("draft"), // draft|suggested|review_requested|approved|archived
+    version: integer("version").notNull().default(1),
+    sourceLabel: text("source_label"), // провенанс формулировки (internal|client_language|...)
+    ownerUserId: text("owner_user_id").references(() => users.id),
+    // ссылка на approvals.id (review request / одобрение). Решение/одобрение — через approval-service.
+    approvalId: text("approval_id"),
+    suggestedByUserId: text("suggested_by_user_id").references(() => users.id),
+    lastReviewedAt: text("last_reviewed_at"),
+    privacyClass: text("privacy_class").notNull().default("internal"),
+    createdAt: text("created_at").notNull().default(now),
+    updatedAt: text("updated_at").notNull().default(now),
+  },
+  (t) => [
+    index("idx_library_entries_status").on(t.status),
+    index("idx_library_entries_category").on(t.category),
+  ],
+);

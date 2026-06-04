@@ -21,6 +21,7 @@ import type {
   deals,
   discoveryNotes,
   followUpDrafts,
+  libraryEntries,
   lossRows,
   manualChaosRows,
   proposalDrafts,
@@ -38,7 +39,7 @@ import type {
   scheduledReviewItems,
 } from "../db/schema";
 import { ALL_QUIZ_ITEMS, SEEDED_MODULES } from "../training/content";
-import { LIBRARY_STUB_IDS, LIBRARY_STUB_SUMMARY } from "../library/library-stubs";
+import { LIBRARY_STUBS, LIBRARY_STUB_IDS, LIBRARY_STUB_SUMMARY } from "../library/library-stubs";
 
 // Детерминированная метка прошлого (без Date — идемпотентность не зависит от времени прогона).
 // PAST всегда «просрочено»/«к выполнению» → блоки Today (overdue follow-up, training due) детерминированы.
@@ -588,6 +589,39 @@ export const approvalsSeed: (typeof approvals.$inferInsert)[] = [
     decidedByUserId: "user_content_owner",
     decidedAt: PAST,
   })),
+];
+
+// S4-LIB-001/002 (Sprint 4 / M5) — записи Базы знаний. D-036: перенос 4 baseline-заглушек (D-032) в
+// настоящую таблицу library_entries (status=approved, источник чувствительных заявлений КП) +
+// предложенная запись lib_offer_audit (review_requested) для проверки «без авто-одобрения»
+// (QA-LIB-003): у неё есть library-запрос approval (approval_library_update, status=requested),
+// но статус НЕ approved → guard КП её не пустит, пока Content Owner не одобрит. approval_id baseline
+// указывает на одноимённый approved library-approval (история одобрения).
+export const libraryEntriesSeed: (typeof libraryEntries.$inferInsert)[] = [
+  ...LIBRARY_STUBS.map((s) => ({
+    id: s.id,
+    category: s.category,
+    title: s.title,
+    body: s.approvedText,
+    status: "approved" as const,
+    version: 1,
+    sourceLabel: "internal",
+    ownerUserId: "user_content_owner",
+    approvalId: s.id, // одноимённый approved library-approval (см. approvalsSeed выше)
+    lastReviewedAt: PAST,
+  })),
+  {
+    // QA-LIB-003 — предложение Sales, ожидает решения Content Owner (НЕ одобрено само).
+    id: "lib_offer_audit",
+    category: "offer",
+    title: "Оффер: экспресс-аудит (предложение)",
+    body: "Быстрый аудит процесса за неделю с картой потерь и одним безопасным шагом.",
+    status: "review_requested",
+    version: 1,
+    sourceLabel: "suggested",
+    suggestedByUserId: "user_sales_owner",
+    approvalId: "approval_library_update", // requested library-approval (см. approvalsSeed)
+  },
 ];
 
 // S1-TE-002 (AC3) — seeded training-контент входа из канона training/content.ts (один источник:

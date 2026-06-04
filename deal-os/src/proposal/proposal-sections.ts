@@ -21,7 +21,9 @@ import { listChaosRows } from "../chaos/chaos-service";
 import { listLossRows } from "../loss/loss-service";
 import { latestRiskScore } from "../risk/risk-service";
 import { activeApprovalTypes } from "../approvals/approval-status";
-import { getLibraryStub, isLibraryEntryApproved } from "../library/library-stubs";
+// S4-LIB-003 (Sprint 4 / M5) — guard КП читает таблицу library_entries (status='approved'),
+// а не прежние seed-заглушки. Контракт UNAPPROVED_LIBRARY_SOURCE сохранён (QA-PROP-LIB-004).
+import { getApprovedLibraryText, isLibraryEntryApproved } from "../library/library-service";
 import { proposalDrafts } from "../db/schema";
 import { eq } from "drizzle-orm";
 
@@ -84,10 +86,10 @@ export interface LibraryCheck {
 
 /**
  * Проверить, что все library-ссылки чувствительного заявления одобрены (REQ-LIB-004).
- * Возвращает список НЕодобренных (несуществующих/неактивных) — пусто ⇔ можно использовать.
+ * Возвращает список НЕодобренных (несуществующих/не-approved записей) — пусто ⇔ можно использовать.
  */
-export function checkLibrarySources(db: Db, refs: string[], now: string): LibraryCheck {
-  const unapproved = refs.filter((id) => !isLibraryEntryApproved(db, id, now));
+export function checkLibrarySources(db: Db, refs: string[]): LibraryCheck {
+  const unapproved = refs.filter((id) => !isLibraryEntryApproved(db, id));
   return { ok: unapproved.length === 0, unapproved };
 }
 
@@ -98,9 +100,8 @@ function librarySection(
   title: string,
   baseContent: string,
   refs: string[],
-  now: string,
 ): ProposalSectionView {
-  const check = checkLibrarySources(db, refs, now);
+  const check = checkLibrarySources(db, refs);
   if (!check.ok) {
     return {
       sectionKey: key,
@@ -112,7 +113,7 @@ function librarySection(
       libraryRefs: refs,
     };
   }
-  const approvedText = refs.map((id) => getLibraryStub(id)?.approvedText).filter(Boolean).join(" ");
+  const approvedText = refs.map((id) => getApprovedLibraryText(db, id)).filter(Boolean).join(" ");
   return {
     sectionKey: key,
     title,
@@ -202,7 +203,7 @@ export function buildProposalSections(
 
   // 6. First step — scope первого шага + одобренная offer-формулировка (чувствительное заявление).
   if (present(deal.proposedFirstStep)) {
-    sections.push(librarySection(db, "first_step", "Первый шаг", deal.proposedFirstStep!.trim(), ["lib_offer_pilot"], now));
+    sections.push(librarySection(db, "first_step", "Первый шаг", deal.proposedFirstStep!.trim(), ["lib_offer_pilot"]));
   } else {
     sections.push({ sectionKey: "first_step", title: "Первый шаг", contentMd: null, sourceLabel: null, status: "missing" });
   }

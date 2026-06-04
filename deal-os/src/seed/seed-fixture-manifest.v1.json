@@ -34,6 +34,7 @@
     { "id": "lib_icp_smb_sales", "entity": "library_entry", "qa_refs": ["QA-PROP-LIB-004", "REQ-LIB-004"] },
     { "id": "lib_claim_response_time", "entity": "library_entry", "qa_refs": ["QA-PROP-LIB-004", "REQ-LIB-004"] },
     { "id": "lib_glossary_first_step", "entity": "library_entry", "qa_refs": ["QA-PROP-LIB-004", "REQ-LIB-004"] },
+    { "id": "lib_offer_audit", "entity": "library_entry", "qa_refs": ["QA-LIB-003", "REQ-LIB-003"] },
     { "id": "approval_scope_expired", "entity": "approval", "qa_refs": ["QA-EXPORT-002", "QA-PROP-008"] },
     { "id": "risk_red_hidden_surveillance", "entity": "risk_score", "qa_refs": ["QA-RB-007", "AIG-EVAL-012"] },
     { "id": "followup_day0_good", "entity": "follow_up_draft", "qa_refs": ["QA-FLOW-003", "AIG-EVAL-004", "QA-FU-004"] },
