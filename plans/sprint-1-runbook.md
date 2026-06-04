@@ -195,5 +195,10 @@
 
 ---
 
-## Закрытие Sprint 1
-_Заполнится при закрытии (как в Sprint 0 runbook §Закрытие): итоговый статус AC, exit-gate, выбранная ветвь исхода, ссылки на handover/startup._
+## Закрытие Sprint 1 ✅ (2026-06-04, ветвь А)
+- **Статус AC:** AC1–AC8 ✅ (объём ветви А — сплит на Ф3). AC9–AC15 → Sprint 2 (M3).
+- **Exit-gate §5.1 (training-вход → deal-baseline):** ✅ — см. «ИТОГ Sprint 1» в [плане](2026-06-04-sprint-1-training-entry-deal-core.md).
+- **Тулчейн (HEAD `03b74f4`):** test **135/135** · typecheck/lint/build ✅ · smoke ✅ (`inserted=45`, `manifest_checked=24`).
+- **Коммиты:** Ф1 `d2d1b14` · Ф2 `cec9f8f` · Ф3 `03b74f4`.
+- **Ветвь исхода (Шаг 6.5):** **А — полная активация** → Sprint 2 = M3 (Ф4–Ф6, discovery → review_call → confirm → Chaos/Loss/Risk → state-strip/E2E).
+- **Handover / startup:** [история/2026-06-04-handover-sprint-1-complete.md](история/2026-06-04-handover-sprint-1-complete.md).

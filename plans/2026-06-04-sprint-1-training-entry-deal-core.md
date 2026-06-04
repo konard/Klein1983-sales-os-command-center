@@ -69,6 +69,27 @@
 - **Б — спринт улучшений:** часть AC провалена, локализовано → доделать без отката архитектуры.
 - **В — свернуть/пересмотреть:** фундаментальная проблема (shell/permission-модель/AI-envelope не тянет требования) → вернуться к Шагу 3.1.
 
+## ✅ ИТОГ Sprint 1 — exit-gate (ветвь А, сплит на Ф3) · 2026-06-04
+
+**Выбрана ветвь исхода А — полная активация.** Все **AC1–AC8** (объём ветви А) ✅; smoke зелёные; M3 (AC9–AC15) переносится в Sprint 2 без изменения формулировок (как и планировалось сплитом).
+
+**Тулчейн (HEAD `03b74f4`):** test **135/135** (19 файлов) · typecheck ✅ · lint ✅ · build ✅ (Turbopack, маршруты `/`, `/today`, `/training`, `/deals`, `/deals/[dealId]` + API `/api/me`, `/api/training/complete-onboarding`, `/api/deals/[dealId]`). **Live smoke:** `db:reset`→`db:seed` = `inserted=45`, `manifest_checked=24`, `seed_run_phase8_v1`.
+
+| Фаза | Коммит | Закрывает | Доказательство |
+|---|---|---|---|
+| Ф1 App Shell (role-aware) | `d2d1b14` | AC1 | test 81/81, 7 rail-destinations server-side, Советник = правая панель |
+| Ф2 Training-entry (вход) | `cec9f8f` | AC2–AC5 | test 113/113, onboarding-гейт (boolean) server-side, анти-LMS rubric |
+| Ф3 Deal baseline + gates | `03b74f4` | AC6–AC8 | test 135/135, permission-фильтр + stage-гейты + обязательный next step + audit/analytics |
+
+**Сводный exit-gate §5.1 (training-вход → deal-baseline):**
+- **Вход (M1.5):** новый менеджер (`onboarding_completed=false`) → `/training` (гейт не обходится по URL); active-check (не чтение) открывает гейт навсегда; readiness = коучинговый сигнал, не блокировка. ✅
+- **Ядро сделки (M2):** App Shell (role-aware, 7 destinations) → deals list/detail с server-side permission-фильтром (Sales свои / Head все / Delivery limited без утечки) → ядро карточки + контакты → стадии с гейтами §10.1 + обязательный next step (alert если нет) → каждая мутация в AuditLog+AnalyticsEvent через central write helper. ✅
+- **Безопасность (наследие Sprint 0, переподтверждено):** entity-guard 404 на чужую сделку; central write helper validate→redact→tx (raw PII в логах = 0); ни один Ф3-маршрут не отправляет наружу (AC15 non-waivable — задел Ф6). ✅
+
+**Честная граница ценности (как и предупреждала развилка):** Sprint 1 при ветви А = **«вход + структура сделки»** (демонстрируемая основа). Полный дневной цикл ценности (discovery → детерминированный AI-review → confirm → Manual Chaos/Loss/Risk → first safe step) и метрика «улучшенная сделка» поднимаются в **Sprint 2 (M3, Ф4–Ф6)**.
+
+**Перенос в Sprint 2 (M3):** AC9–AC15; долг Ф3 — `deal_opened`-аналитика (read-уровень Today) + полный CRUD Chaos/Loss/Risk (Ф5, гейты сейчас читают их счётчики). Предусловие Ф4 — блокер (а) D-020 решён (универсальный adapter, S1-DEC-001).
+
 ## Challenge Loop (Шаг 3.2)
 - **Q1 — покрытие AC + внутрифазовый порядок.** AC1→Ф1(`S1-DEAL-001`); AC2–AC5→Ф2(`S1-TE-001/002/003`); AC6→Ф3(`S1-DEAL-002`); AC7→Ф3(`S1-DEAL-004`, **зависит от `S1-DEAL-002`**); AC8→Ф3(`S1-DEAL-003`, **зависит от `S1-DEAL-002`**); AC9→Ф4(`S1-DEAL-005`); AC10→Ф4(`S1-AI-001`); AC11→Ф4(`S1-AI-002/003`); AC12→Ф5(`S1-DEAL-006/007/008`); AC13→Ф6(`S1-DEAL-009`); AC14→Ф6(`S1-QA-001`); AC15→Ф6(`S1-QA-002`). Внутри Ф3 порядок: `S1-DEAL-002` (list/detail) → `S1-DEAL-004`/`S1-DEAL-003` (поля/гейты). Непокрытых тикетов §5.2 нет; training-entry `S1-TE-*` добавлен по override §5.3.
 - **Q2 — альтернативы.** *Deal-core-first* (отвергнуто: владелец задал training-first вход, узел 1=В/б); *training-only спринт* (отвергнуто: оставляет deal-core без движения, нет дневной ценности, ядро = Deal OS); *полный Training Lab вперёд* (отвергнуто: зависит от Library/approval, M5). **Выбрано:** App Shell → training-entry (вход) → deal-core, в общем shell — соответствует Roadmap M1.5-override и Functional §16.1bis.
