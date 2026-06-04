@@ -17,7 +17,7 @@ import type { ModelTransport } from "./openai-adapter";
 import { createOpenAIAdapter, defaultOpenAITransport } from "./openai-adapter";
 import { postValidateEnvelope, type PostValidateOptions } from "./post-validate";
 import { logAIAction } from "./ai-action-log";
-import { isLiveEnabled, hasOpenAIKey, openAIModel } from "./ai-flags";
+import { isLiveEnabled, hasOpenAIKey, openAIModel, type EnvLike } from "./ai-flags";
 import { ROUTE_PROMPTS } from "./prompt-registry";
 
 export interface RunLiveActionInput {
@@ -33,7 +33,7 @@ export interface RunLiveActionInput {
   /** Инъекция транспорта (тесты/Ф4) — БЕЗ сети/ключа. По умолчанию — реальный OpenAI (ленивый). */
   transport?: ModelTransport;
   model?: string;
-  env?: NodeJS.ProcessEnv;
+  env?: EnvLike;
   /** Доп. опции пост-валидации (untrusted pre-detect, unsafe scan текста черновика). */
   postOpts?: PostValidateOptions;
 }

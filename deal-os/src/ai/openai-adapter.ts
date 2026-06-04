@@ -12,6 +12,7 @@
 import type { ActionType } from "./envelope";
 import type { AsyncAIAdapter, AICompletionRequest } from "./adapter";
 import type { AssembledContext } from "./context-assembler";
+import type { EnvLike } from "./ai-flags";
 import { SYSTEM_SKELETON, ROUTE_PROMPTS } from "./prompt-registry";
 
 /** Сообщения для модели по слоям §9.1 (system policy + route instruction → system; контекст → user). */
@@ -64,13 +65,14 @@ export function buildMessages(
  * Дефолтный транспорт: ЛЕНИВО импортирует пакет `openai` (вычисляемый специфайер — tsc не резолвит,
  * при OFF код пути не исполняется). Локально требуется `npm install openai` + ключ в .env.local (Канал 3).
  */
-export function defaultOpenAITransport(env: NodeJS.ProcessEnv = process.env): ModelTransport {
+export function defaultOpenAITransport(env: EnvLike = process.env): ModelTransport {
   return async ({ model, system, user }) => {
     const apiKey = env.OPENAI_API_KEY;
     if (!apiKey) throw new Error("openai_key_missing"); // защитно: без ключа вызова быть не должно
-    // Вычисляемый специфайер: модуль резолвится ТОЛЬКО в рантайме (провайдер-независимый build/CI).
+    // Вычисляемый специфайер + turbopackIgnore: модуль резолвится ТОЛЬКО в рантайме — bundler НЕ тянет
+    // `openai` в сборку (провайдер-независимый build/CI; пакет не в package.json, ставится локально).
     const spec = "openai";
-    const mod = (await import(spec)) as {
+    const mod = (await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ spec)) as {
       default: new (cfg: { apiKey: string }) => {
         chat: {
           completions: {

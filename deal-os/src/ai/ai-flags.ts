@@ -8,6 +8,14 @@
 
 import { ACTION_TYPES, type ActionType } from "./envelope";
 
+/**
+ * Пермиссивный вид окружения для env-ридеров. НЕ `NodeJS.ProcessEnv`: Next.js дополняет ProcessEnv
+ * обязательным `NODE_ENV`, из-за чего передача обычного литерала (тесты/Ф4: `{ AI_LIVE_MASTER: "1" }`)
+ * ломала typecheck. Эти функции лишь ЧИТАЮТ строковые переменные — `Record<string, string | undefined>`
+ * корректнее и принимает и `process.env`, и тест-литералы.
+ */
+export type EnvLike = Record<string, string | undefined>;
+
 const TRUTHY = new Set(["1", "true", "on", "yes"]);
 
 function envTrue(v: string | undefined): boolean {
@@ -27,7 +35,7 @@ export interface AILiveFlags {
 }
 
 /** Прочитать флаги из окружения (default — всё OFF). */
-export function readAIFlags(env: NodeJS.ProcessEnv = process.env): AILiveFlags {
+export function readAIFlags(env: EnvLike = process.env): AILiveFlags {
   const actions = {} as Record<ActionType, boolean>;
   for (const a of ACTION_TYPES) actions[a] = envTrue(env[actionEnvKey(a)]);
   return { master: envTrue(env.AI_LIVE_MASTER), actions };
@@ -37,18 +45,18 @@ export function readAIFlags(env: NodeJS.ProcessEnv = process.env): AILiveFlags {
  * Живой ИИ для действия включён ТОЛЬКО при master ON И per-action ON (D-040). Default OFF.
  * Это ЕДИНСТВЕННАЯ точка решения «звать ли живую модель» — при false вызова/ключа быть не должно.
  */
-export function isLiveEnabled(action: ActionType, env: NodeJS.ProcessEnv = process.env): boolean {
+export function isLiveEnabled(action: ActionType, env: EnvLike = process.env): boolean {
   const f = readAIFlags(env);
   return f.master === true && f.actions[action] === true;
 }
 
 /** Есть ли ключ OpenAI локально (Канал 3, из .env.local). При OFF не требуется; в git/CI не уходит. */
-export function hasOpenAIKey(env: NodeJS.ProcessEnv = process.env): boolean {
+export function hasOpenAIKey(env: EnvLike = process.env): boolean {
   return typeof env.OPENAI_API_KEY === "string" && env.OPENAI_API_KEY.trim().length > 0;
 }
 
 /** Модель OpenAI (env-override). Входит в fingerprint triggered-regression (этап E). */
-export function openAIModel(env: NodeJS.ProcessEnv = process.env): string {
+export function openAIModel(env: EnvLike = process.env): string {
   const m = env.OPENAI_MODEL;
   return m && m.trim().length > 0 ? m.trim() : "gpt-4o";
 }

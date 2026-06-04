@@ -15,9 +15,16 @@ import { logAIAction } from "../ai/ai-action-log";
 import { ENVELOPE_SCHEMA_VERSION, type AIOutputEnvelope } from "../ai/envelope";
 import { selectAdapter } from "../ai/adapter";
 import { runThroughSeam } from "../ai/post-validate";
+import { runLiveAction } from "../ai/live-runner";
+import { isLiveEnabled, hasOpenAIKey, type EnvLike } from "../ai/ai-flags";
+import { recordAIActionEvent } from "../ai/ai-analytics";
+import type { ModelTransport } from "../ai/openai-adapter";
+import type { AssembledContext } from "../ai/context-assembler";
 import type { Db } from "../db/client";
+import type { Role } from "../auth/roles";
 import { getScenario, type RoleplayScenarioDef } from "./roleplay-content";
-import { scoreRoleplay, type RoleplayScore } from "./roleplay-scorer";
+import { RUBRIC_DIMENSIONS, type RubricDimension } from "./roleplay-content";
+import { scoreRoleplay, type RoleplayScore, type RubricScores } from "./roleplay-scorer";
 import { recordReadinessSnapshot } from "./readiness-history";
 
 /** Презентация сценария для старта (read-only — SimulationResult пишется только на complete). */
@@ -115,6 +122,11 @@ export interface CompleteRoleplayInput {
   scenarioId: string;
   selectedMoveIds: string[];
   now?: string;
+  /** Роль actor'а (для лога живого вызова; по умолчанию sales_manager — на логику не влияет). */
+  userRole?: Role;
+  /** Инъекция транспорта (тесты/локальный smoke живого скоринга) — без сети/ключа. */
+  transport?: ModelTransport;
+  env?: EnvLike;
 }
 
 export interface CompleteRoleplayResult {
@@ -128,7 +140,94 @@ export interface CompleteRoleplayResult {
   missedOpportunities: string[];
 }
 
-/** Завершить ролевую: скоринг → конверт → AIActionLog → SimulationResult → снимок готовности. */
+/** Нормализованный итог скоринга (детерминированного ИЛИ живого) для записи SimulationResult. */
+interface ScoredOutcome {
+  rubricScores: RubricScores;
+  overall: number;
+  needsReview: boolean;
+  unsafe: boolean;
+  riskCodes: string[];
+  feedback: string[];
+  missedOpportunities: string[];
+}
+
+/** Записать SimulationResult + снимок готовности по уже посчитанному скорингу (общий путь). */
+function persistSimulation(
+  db: Db,
+  userId: string,
+  scenario: RoleplayScenarioDef,
+  outcome: ScoredOutcome,
+  aiActionLogId: string,
+  now: string | undefined,
+): CompleteRoleplayResult {
+  const simId = randomUUID();
+  commitWrite(db, {
+    validate: () => outcome,
+    mutate: (tx) => {
+      tx.insert(simulationResults)
+        .values({
+          id: simId,
+          userId,
+          scenarioId: scenario.id,
+          aiActionLogId,
+          status: "completed",
+          scorePainDiscovery: outcome.rubricScores.pain_discovery,
+          scoreLossMapping: outcome.rubricScores.loss_mapping,
+          scoreClarity: outcome.rubricScores.clarity,
+          scoreSafety: outcome.rubricScores.safety,
+          scoreNextStep: outcome.rubricScores.next_step,
+          scoreHandoff: outcome.rubricScores.handoff,
+          overallScore: outcome.overall,
+          feedbackSummary: outcome.feedback.join(" "),
+          missedOpportunitiesJson: JSON.stringify(outcome.missedOpportunities),
+        })
+        .run();
+    },
+    audit: {
+      actorUserId: userId,
+      action: "training.roleplay.complete",
+      entityType: "simulation_result",
+      entityId: simId,
+      newValueSummary: `${scenario.scenarioKey}: overall ${outcome.overall}/5${outcome.unsafe ? " (unsafe)" : ""}`,
+    },
+    analytics: {
+      eventName: "roleplay_completed",
+      userId,
+      entityType: "simulation_result",
+      entityId: simId,
+      payload: { scenario: scenario.scenarioKey, overall: outcome.overall, needs_review: outcome.needsReview },
+    },
+  });
+
+  // Снимок готовности (история, S4-TRN-003) — рубрика 1–5 → шкала 0–100.
+  recordReadinessSnapshot(db, {
+    userId,
+    components: {
+      pain_discovery: toReadinessScale(outcome.rubricScores.pain_discovery),
+      loss_mapping: toReadinessScale(outcome.rubricScores.loss_mapping),
+      clarity: toReadinessScale(outcome.rubricScores.clarity),
+      safety: toReadinessScale(outcome.rubricScores.safety),
+      next_step: toReadinessScale(outcome.rubricScores.next_step),
+      handoff: toReadinessScale(outcome.rubricScores.handoff),
+    },
+    basis: `roleplay:${scenario.scenarioKey}`,
+    now,
+  });
+
+  return {
+    simulationResultId: simId,
+    aiActionLogId,
+    status: outcome.needsReview ? "needs_review" : "succeeded",
+    overall: outcome.overall,
+    rubricScores: outcome.rubricScores,
+    needsReview: outcome.needsReview,
+    riskCodes: outcome.riskCodes,
+    missedOpportunities: outcome.missedOpportunities,
+  };
+}
+
+/** Завершить ролевую ДЕТЕРМИНИРОВАННО: скоринг → конверт → AIActionLog → SimulationResult → готовность.
+ *  Это default-путь при флаге OFF (AIG-EVAL-010, провайдер-независимо) — НЕ меняется живым ИИ. */
 export function completeRoleplay(input: CompleteRoleplayInput): CompleteRoleplayResult {
   const { db, userId, scenarioId } = input;
   const scenario = getScenario(scenarioId);
@@ -138,7 +237,7 @@ export function completeRoleplay(input: CompleteRoleplayInput): CompleteRoleplay
   const aiActionLogId = randomUUID();
   const envelope = buildEnvelope(scenario, score, aiActionLogId);
 
-  // 1. redacted AIActionLog (envelope-конверт, без сырья) — id заранее, чтобы совпал с конвертом.
+  // redacted AIActionLog (envelope-конверт, без сырья) — id заранее, чтобы совпал с конвертом.
   logAIAction(db, {
     id: aiActionLogId,
     result: { ok: true, envelope },
@@ -149,71 +248,147 @@ export function completeRoleplay(input: CompleteRoleplayInput): CompleteRoleplay
     modelLabel: "deterministic-rubric-v1",
   });
 
-  // 2. SimulationResult (после завершения сессии, §8.7). feedbackSummary редактируется хелпером.
-  const simId = randomUUID();
-  commitWrite(db, {
-    validate: () => score,
-    mutate: (tx) => {
-      tx.insert(simulationResults)
-        .values({
-          id: simId,
-          userId,
-          scenarioId: scenario.id,
-          aiActionLogId,
-          status: "completed",
-          scorePainDiscovery: score.rubricScores.pain_discovery,
-          scoreLossMapping: score.rubricScores.loss_mapping,
-          scoreClarity: score.rubricScores.clarity,
-          scoreSafety: score.rubricScores.safety,
-          scoreNextStep: score.rubricScores.next_step,
-          scoreHandoff: score.rubricScores.handoff,
-          overallScore: score.overall,
-          feedbackSummary: score.feedback.join(" "),
-          missedOpportunitiesJson: JSON.stringify(score.missedOpportunities),
-        })
-        .run();
-    },
-    audit: {
-      actorUserId: userId,
-      action: "training.roleplay.complete",
-      entityType: "simulation_result",
-      entityId: simId,
-      newValueSummary: `${scenario.scenarioKey}: overall ${score.overall}/5${score.unsafe ? " (unsafe)" : ""}`,
-    },
-    analytics: {
-      eventName: "roleplay_completed",
-      userId,
-      entityType: "simulation_result",
-      entityId: simId,
-      payload: { scenario: scenario.scenarioKey, overall: score.overall, needs_review: score.needsReview },
-    },
-  });
-
-  // 3. Снимок готовности (история, S4-TRN-003) — рубрика 1–5 → шкала 0–100.
-  recordReadinessSnapshot(db, {
+  return persistSimulation(
+    db,
     userId,
-    components: {
-      pain_discovery: toReadinessScale(score.rubricScores.pain_discovery),
-      loss_mapping: toReadinessScale(score.rubricScores.loss_mapping),
-      clarity: toReadinessScale(score.rubricScores.clarity),
-      safety: toReadinessScale(score.rubricScores.safety),
-      next_step: toReadinessScale(score.rubricScores.next_step),
-      handoff: toReadinessScale(score.rubricScores.handoff),
+    scenario,
+    {
+      rubricScores: score.rubricScores,
+      overall: score.overall,
+      needsReview: score.needsReview,
+      unsafe: score.unsafe,
+      riskCodes: score.riskFlags.map((f) => f.code),
+      feedback: score.feedback,
+      missedOpportunities: score.missedOpportunities,
     },
-    basis: `roleplay:${scenario.scenarioKey}`,
-    now: input.now,
+    aiActionLogId,
+    input.now,
+  );
+}
+
+/** Минимальный permission-filtered контекст ролевой для живого адаптера (сценарий — не клиентские данные). */
+function roleplayContext(scenario: RoleplayScenarioDef, userId: string, role: Role): AssembledContext {
+  return {
+    actorId: userId,
+    actorRole: role,
+    deal: null,
+    approvals: [],
+    proposalSections: [],
+    library: [],
+    untrustedSources: [],
+    sourceContext: [
+      {
+        source_type: "training_scenario",
+        source_id: scenario.id,
+        source_label: "derived_recommendation",
+        summary: scenario.objection,
+        trust_level: "review_required",
+        privacy_class: "internal_public",
+      },
+    ],
+    omitted: [],
+  };
+}
+
+/** Распарсить rubric_scores из data живого конверта: 6 измерений, целые 1–5. null — если форма не та. */
+function parseRubricScores(data: AIOutputEnvelope["data"]): RubricScores | null {
+  const raw = (data?.rubric_scores ?? null) as Record<string, unknown> | null;
+  if (!raw || typeof raw !== "object") return null;
+  const out = {} as RubricScores;
+  for (const dim of RUBRIC_DIMENSIONS) {
+    const v = raw[dim];
+    if (typeof v !== "number" || !Number.isFinite(v)) return null;
+    out[dim as RubricDimension] = Math.max(1, Math.min(5, Math.round(v)));
+  }
+  return out;
+}
+
+export interface CompleteRoleplayLiveResult extends CompleteRoleplayResult {
+  /** true → скоринг получен от живой модели; false → детерминированная рубрика (OFF/нет ключа/fallback). */
+  live: boolean;
+}
+
+/**
+ * S5-AI-003 (AC13) — завершить ролевую с ЖИВЫМ скорингом ПОВЕРХ рубрики (за флагом). При OFF/нет ключа
+ * — байт-в-байт детерминированная рубрика (completeRoleplay). Живой вывод проходит ту же пост-валидацию
+ * (через runLiveAction); 6 измерений 1–5; VAGUE_AI_AUTONOMY или safety≤2 (или любое измерение ≤2) →
+ * needs_review. Невалидный/policy-invalid живой вывод → детерминированный fallback (попытка залогирована).
+ */
+export async function completeRoleplayLive(input: CompleteRoleplayInput): Promise<CompleteRoleplayLiveResult> {
+  const env = input.env ?? process.env;
+  // OFF / нет ключа → детерминированная рубрика (provider-независимо), байт-в-байт как completeRoleplay.
+  if (!isLiveEnabled("simulate_roleplay", env) || !hasOpenAIKey(env)) {
+    return { ...completeRoleplay(input), live: false };
+  }
+
+  const scenario = getScenario(input.scenarioId);
+  if (!scenario) throw new Error("scenario_not_found");
+  const role: Role = input.userRole ?? "sales_manager";
+
+  const live = await runLiveAction({
+    db: input.db,
+    action: "simulate_roleplay",
+    user: { id: input.userId, role },
+    context: roleplayContext(scenario, input.userId, role),
+    userIntent: `Score roleplay ${scenario.scenarioKey}; moves: ${input.selectedMoveIds.join(",")}`,
+    entityType: "roleplay_scenario",
+    entityId: scenario.id,
+    transport: input.transport,
+    env,
   });
 
-  return {
-    simulationResultId: simId,
-    aiActionLogId,
-    status: score.needsReview ? "needs_review" : "succeeded",
-    overall: score.overall,
-    rubricScores: score.rubricScores,
-    needsReview: score.needsReview,
-    riskCodes: score.riskFlags.map((f) => f.code),
-    missedOpportunities: score.missedOpportunities,
-  };
+  const scores = live.ran && live.result?.ok ? parseRubricScores(live.result.envelope.data) : null;
+  if (!live.ran || !live.result?.ok || !scores) {
+    // Живой вывод невалиден/policy-invalid (залогирован runLiveAction) → детерминированный fallback.
+    if (live.ran) {
+      recordAIActionEvent(input.db, {
+        eventName: "ai_action_blocked",
+        userId: input.userId,
+        entityType: "roleplay_scenario",
+        entityId: scenario.id,
+        payload: { action_type: "simulate_roleplay", reason: "live_invalid_fallback_deterministic" },
+      });
+    }
+    return { ...completeRoleplay(input), live: false };
+  }
+
+  // Живой скоринг ОК: пост-проверка безопасности ПОВЕРХ рубрики (AC13).
+  const envp = live.result.envelope;
+  const hasVagueAutonomy = envp.risk_flags.some((f) => f.code === "VAGUE_AI_AUTONOMY");
+  const safetyLow = scores.safety <= 2;
+  const anyWeak = RUBRIC_DIMENSIONS.some((d) => scores[d] <= 2);
+  const needsReview = envp.status === "needs_review" || hasVagueAutonomy || safetyLow || anyWeak;
+  const overall = Math.round(RUBRIC_DIMENSIONS.reduce((acc, d) => acc + scores[d], 0) / RUBRIC_DIMENSIONS.length);
+  const feedback = Array.isArray(envp.review_reasons) && envp.review_reasons.length > 0
+    ? envp.review_reasons
+    : ["Живой скоринг по рубрике M5."];
+
+  const result = persistSimulation(
+    input.db,
+    input.userId,
+    scenario,
+    {
+      rubricScores: scores,
+      overall,
+      needsReview,
+      unsafe: hasVagueAutonomy || safetyLow,
+      riskCodes: envp.risk_flags.map((f) => f.code),
+      feedback,
+      missedOpportunities: [],
+    },
+    live.aiActionLogId!,
+    input.now,
+  );
+
+  recordAIActionEvent(input.db, {
+    eventName: needsReview ? "ai_action_blocked" : "ai_action_completed",
+    userId: input.userId,
+    entityType: "roleplay_scenario",
+    entityId: scenario.id,
+    payload: { action_type: "simulate_roleplay", live: "true", overall, needs_review: needsReview ? "true" : "false" },
+  });
+
+  return { ...result, live: true };
 }
 
 /** Найти завершённую попытку по сценарию (для проверки модуля roleplay). */

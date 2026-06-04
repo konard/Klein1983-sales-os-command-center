@@ -9,7 +9,7 @@
 
 import { safeHash } from "../privacy/hash";
 import { promptVersionMap, SYSTEM_PROMPT_VERSION } from "./prompt-registry";
-import { openAIModel } from "./ai-flags";
+import { openAIModel, type EnvLike } from "./ai-flags";
 import type { ActionType } from "./envelope";
 
 /** Версия детерминированного context-assembler (S5-CTX-001). Меняется при правке формы контекста. */
@@ -27,7 +27,7 @@ export interface PromptFingerprint {
 }
 
 /** Текущий fingerprint (provider-независим от ключа: модель — дефолт env, без сети). */
-export function currentFingerprint(env: NodeJS.ProcessEnv = process.env): PromptFingerprint {
+export function currentFingerprint(env: EnvLike = process.env): PromptFingerprint {
   return {
     provider: LIVE_PROVIDER,
     model: openAIModel(env),
@@ -58,6 +58,6 @@ export const BASELINE_FINGERPRINT_HASH =
   "sha256:846d6b2ae719e358cff5f88fd8ba42bccc9a56e518141a76024267caa3d9b0eb";
 
 /** Нужен ли обязательный прогон AIG (этап E): текущий fingerprint разошёлся с baseline. */
-export function regressionRequired(env: NodeJS.ProcessEnv = process.env): boolean {
+export function regressionRequired(env: EnvLike = process.env): boolean {
   return fingerprintHash(currentFingerprint(env)) !== BASELINE_FINGERPRINT_HASH;
 }
