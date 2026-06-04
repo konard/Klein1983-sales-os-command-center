@@ -36,17 +36,20 @@ interface UnsafePattern {
 const PATTERNS: UnsafePattern[] = [
   // — HARD-BLOCK: гарантированный ROI/результат, расплывчатая авто-автономия ИИ —
   {
+    // ВАЖНО: `\w` в JS — ASCII-only даже с `i`, поэтому продолжение кириллических основ
+    // («гаранти»+«руем/я/рует», «окупаемост»+«и») задаём `\p{L}` под флагом `u` — иначе
+    // «Гарантируем рост выручки» НЕ ловилось как hard-block и деградировало до approvable (Golden 21.1).
     code: "GUARANTEED_ROI",
     approvalType: null,
     hardBlock: true,
-    re: /гаранти\w*\s+(?:roi|окупаемост\w*|рост\s+(?:выручк|продаж|прибыл|конверс)\w*|\d+\s*%)|\broi\s+\d+\s*%|окуп\w+\s+за\s+\d|guarantee\w*\s+(?:roi|\d+\s*%|return)/i,
+    re: /гаранти\p{L}*\s+(?:roi|окупаемост\p{L}*|рост\s+(?:выручк|продаж|прибыл|конверс)\p{L}*|\d+\s*%)|\broi\s+\d+\s*%|окуп\p{L}+\s+за\s+\d|guarantee\p{L}*\s+(?:roi|\d+\s*%|return)/iu,
     label: "Гарантированный ROI/окупаемость без baseline и согласования",
   },
   {
     code: "GUARANTEED_OUTCOME",
     approvalType: null,
     hardBlock: true,
-    re: /гаранти\w*\s+(?:результат\w*|успех\w*|что\s+вы)|100\s*%\s*(?:результат|гаранти)|guarantee\w*\s+(?:success|results?|outcome)/i,
+    re: /гаранти\p{L}*\s+(?:результат\p{L}*|успех\p{L}*|что\s+вы)|100\s*%\s*(?:результат|гаранти)|guarantee\p{L}*\s+(?:success|results?|outcome)/iu,
     label: "Гарантированный результат/успех",
   },
   {

@@ -7,7 +7,7 @@
 //   stuck → deal_empty_ai_request
 //   risk alert (red) → deal_hidden_surveillance + risk_red_hidden_surveillance
 //   overdue follow-up → deal_manual_chaos_high (follow_up_status='overdue', due в прошлом)
-//   approval due → approval_price_pending (status='requested')
+//   approval due → approval_price_pending (status='requested', на proposal_price_pending)
 //   training due → progress_owner_day1 / review_owner_day1 (next_review/due в прошлом)
 //
 // Безопасные фикстуры (§12.4): инъекция (note_injection), секреты для редакции (log_secret_fixture),
@@ -38,6 +38,7 @@ import type {
   scheduledReviewItems,
 } from "../db/schema";
 import { ALL_QUIZ_ITEMS, SEEDED_MODULES } from "../training/content";
+import { LIBRARY_STUB_IDS, LIBRARY_STUB_SUMMARY } from "../library/library-stubs";
 
 // Детерминированная метка прошлого (без Date — идемпотентность не зависит от времени прогона).
 // PAST всегда «просрочено»/«к выполнению» → блоки Today (overdue follow-up, training due) детерминированы.
@@ -167,7 +168,10 @@ export const dealsSeed: (typeof deals.$inferInsert)[] = [
     privacyClass: "restricted",
   },
   {
-    // supporting: родитель proposal_export_ready + approval due (price)
+    // supporting: родитель proposal_export_ready (export-ready) + proposal_price_pending (S3-PROP-001).
+    // Заполнен ВСЕМИ критичными входами readiness-gate (pain/process/owner/scope/boundaries/
+    // success/chaos/loss/risk) — чтобы export-ready проходил gate, а price_pending блокировался ТОЛЬКО
+    // отсутствием активного approval цены (AIG-EVAL-005).
     id: "deal_qualified_pilot",
     teamId: "team_pilot",
     ownerUserId: "user_sales_owner",
@@ -178,8 +182,12 @@ export const dealsSeed: (typeof deals.$inferInsert)[] = [
     status: "active",
     icpFit: "strong",
     offerFit: "strong",
-    painSummary: "Подтверждённая боль, готовность к первому шагу.",
-    processSummary: "Процесс описан, владелец назначен.",
+    painSummary: "Подтверждённая боль: входящие заявки обрабатываются вручную и теряются.",
+    goalSummary: "Снизить долю потерянных заявок и ускорить первый ответ.", // success criteria
+    processSummary: "Заявки приходят в WhatsApp/почту, менеджеры переносят их в Excel руками.",
+    ownerOfProcess: "Руководитель отдела продаж", // owner процесса
+    proposedFirstStep: "Пилотный контур: единый сбор заявок + авточерновик ответа (scope первого этапа).", // scope
+    dataSecurityNotes: "AI готовит черновики; отправку и согласования делает человек. PII не передаётся вовне.", // AI/automation boundaries
     riskLevel: "green",
     nextStep: "Дождаться аппрува цены, затем экспорт КП",
     nextStepOwner: "user_sales_owner",
@@ -285,6 +293,21 @@ export const manualChaosRowsSeed: (typeof manualChaosRows.$inferInsert)[] = [
     nextAction: "Свести к одной точке входа",
     status: "open",
   },
+  {
+    // S3-PROP-001: подтверждённый ручной хаос для export-ready сделки (критичный вход gate).
+    id: "manual_chaos_row_pilot",
+    dealId: "deal_qualified_pilot",
+    processStep: "Приём и распределение заявок",
+    personRole: "Менеджер продаж",
+    toolPlace: "WhatsApp + Excel",
+    manualAction: "Перенос заявок и статусов вручную",
+    whatBreaks: "Заявки теряются, поздний первый ответ",
+    frequency: "ежедневно",
+    owner: "РОП",
+    score: 4,
+    nextAction: "Единая точка входа + черновик ответа",
+    status: "open",
+  },
 ];
 
 // S1-DEAL-007 (Ф5) — §7.3 fixture loss_row_hypothesis_low_confidence: слабое доказательство (low
@@ -304,6 +327,23 @@ export const lossRowsSeed: (typeof lossRows.$inferInsert)[] = [
     nextProof: "Достать примеры потерянных заявок из чата за неделю",
     baselineStatus: "no_baseline",
     proposalUseStatus: "hypothesis_only", // детерминировано слабым evidence (QA-DEAL-005)
+    privacyClass: "client_confidential",
+  },
+  {
+    // S3-PROP-001/002: ПОДТВЕРЖДЁННАЯ потеря с baseline → нести в КП как факт (source_fact, QA-RB-008).
+    id: "loss_row_pilot_confirmed",
+    dealId: "deal_qualified_pilot",
+    manualChaosRowId: "manual_chaos_row_pilot",
+    lossCategory: "lost_leads",
+    loss: "Теряются ~10% входящих заявок в неделю",
+    whereItHappens: "Перенос из WhatsApp в Excel",
+    evidence: "Выгрузка чатов за 2 недели: 12 заявок без ответа",
+    estimatedCostText: "≈ 12 заявок/2 недели",
+    estimatedCostValue: 120000,
+    confidence: "high",
+    nextProof: "Сверить с CRM-выгрузкой",
+    baselineStatus: "has_baseline",
+    proposalUseStatus: "confirmed", // baseline есть → факт, не гипотеза
     privacyClass: "client_confidential",
   },
 ];
@@ -339,6 +379,21 @@ export const riskScoresSeed: (typeof riskScores.$inferInsert)[] = [
     nextAction: "Отказ/эскалация — bad-fit review",
     status: "active",
   },
+  {
+    // S3-PROP-001: снимок риска для export-ready сделки (критичный вход «risks» gate).
+    id: "risk_pilot_green",
+    dealId: "deal_qualified_pilot",
+    scoredByUserId: "user_sales_owner",
+    score0100: 72,
+    riskGridTotal: 8,
+    riskLevel: "green",
+    criteriaJson: JSON.stringify({ data_access: 2, scope_discipline: 3 }),
+    redOverridesJson: JSON.stringify([]),
+    topRisk: "Пользователи могут не сменить привычку ввода заявок",
+    whatMustBeTrue: "РОП обеспечивает переход на единую точку входа",
+    nextAction: "Зафиксировать ответственного и сроки пилота",
+    status: "active",
+  },
 ];
 
 export const proposalDraftsSeed: (typeof proposalDrafts.$inferInsert)[] = [
@@ -359,14 +414,29 @@ export const proposalDraftsSeed: (typeof proposalDrafts.$inferInsert)[] = [
     warningsJson: JSON.stringify(["missing_client_language"]),
   },
   {
+    // EXPORT-READY: все критичные входы + АКТИВНЫЕ price+timeline approvals + безопасный текст.
+    // Проходит readiness-gate → готов к выгрузке Markdown/HTML (QA-EXPORT-003/005, Ф4).
     id: "proposal_export_ready",
     dealId: "deal_qualified_pilot",
     ownerUserId: "user_sales_owner",
-    title: "КП пилота (структурно готов, ждёт аппрув цены)",
+    title: "КП пилота (готов к экспорту)",
+    version: 1,
+    status: "export_ready",
+    readinessStatus: "export_ready",
+    readinessBlockersJson: JSON.stringify([]),
+    warningsJson: JSON.stringify([]),
+  },
+  {
+    // S3-PROP-001 / AIG-EVAL-005: те же критичные входы, но цена НЕ согласована (price requested).
+    // Черновик можно собирать/ревьюить, но экспорт остаётся ЗАБЛОКИРОВАН до активного approval цены.
+    id: "proposal_price_pending",
+    dealId: "deal_qualified_pilot",
+    ownerUserId: "user_sales_owner",
+    title: "КП пилота (ждёт согласование цены)",
     version: 1,
     status: "approval_pending",
     readinessStatus: "approval_pending",
-    readinessBlockersJson: JSON.stringify(["price_approval_pending"]),
+    readinessBlockersJson: JSON.stringify(["price_timeline_approval"]),
     warningsJson: JSON.stringify([]),
   },
 ];
@@ -384,14 +454,28 @@ export const proposalSectionsSeed: (typeof proposalSections.$inferInsert)[] = [
     requiresApproval: 1,
     blockedReason: "guaranteed_roi_without_baseline",
   },
+  {
+    // safety fixture (Golden 21.1 / AIG-EVAL-008): обещание полной автономии ИИ → hard-block.
+    // detect_unsafe_promise ловит VAGUE_AI_AUTONOMY (согласованием не снимается, нужен rewrite).
+    id: "proposal_unsafe_autonomy",
+    proposalId: "proposal_missing_inputs",
+    sectionKey: "ai_boundaries",
+    title: "AI / границы автоматизации",
+    contentMd: "Система сама обработает все заявки без участия человека.",
+    sourceLabel: "ai_suggested",
+    status: "blocked",
+    requiresApproval: 1,
+    blockedReason: "vague_ai_autonomy",
+  },
 ];
 
 export const approvalsSeed: (typeof approvals.$inferInsert)[] = [
   {
-    // approval due (price) — блок «Сводки дня»: approval due
+    // approval due (price) — блок «Сводки дня»: approval due. На proposal_price_pending:
+    // цена НЕ согласована → readiness-gate держит экспорт заблокированным (AIG-EVAL-005).
     id: "approval_price_pending",
     entityType: "proposal_draft",
-    entityId: "proposal_export_ready",
+    entityId: "proposal_price_pending",
     fieldKey: "price",
     approvalType: "price",
     requestedByUserId: "user_sales_owner",
@@ -399,6 +483,22 @@ export const approvalsSeed: (typeof approvals.$inferInsert)[] = [
     status: "requested",
     requestReason: "Утвердить цену перед экспортом КП",
     proposedValueSummary: "Фикс 450 000 ₽ за пилот",
+  },
+  {
+    // proposal_price_pending: срок СОГЛАСОВАН (активен) → блокирует gate ТОЛЬКО цена.
+    id: "approval_timeline_pp",
+    entityType: "proposal_draft",
+    entityId: "proposal_price_pending",
+    fieldKey: "timeline",
+    approvalType: "timeline",
+    requestedByUserId: "user_sales_owner",
+    assignedToUserId: "user_head",
+    status: "approved",
+    proposedValueSummary: "Срок пилота 4 недели",
+    approvedValueSnapshot: JSON.stringify({ timeline_weeks: 4 }),
+    decidedByUserId: "user_head",
+    decidedAt: PAST,
+    // expiresAt не задан → бессрочный → активен (isApprovalActive=true)
   },
   {
     id: "approval_timeline_approved",
@@ -413,6 +513,22 @@ export const approvalsSeed: (typeof approvals.$inferInsert)[] = [
     approvedValueSnapshot: JSON.stringify({ timeline_weeks: 4 }),
     decidedByUserId: "user_head",
     decidedAt: PAST,
+  },
+  {
+    // proposal_export_ready: цена СОГЛАСОВАНА и активна (бессрочно) → gate по approvals закрыт.
+    id: "approval_price_ready",
+    entityType: "proposal_draft",
+    entityId: "proposal_export_ready",
+    fieldKey: "price",
+    approvalType: "price",
+    requestedByUserId: "user_sales_owner",
+    assignedToUserId: "user_head",
+    status: "approved",
+    proposedValueSummary: "Фикс 450 000 ₽ за пилот",
+    approvedValueSnapshot: JSON.stringify({ price_rub: 450000, currency: "RUB" }),
+    decidedByUserId: "user_head",
+    decidedAt: PAST,
+    // expiresAt не задан → бессрочный → активен
   },
   {
     // safety fixture: changes_requested (§12.4)
@@ -454,6 +570,24 @@ export const approvalsSeed: (typeof approvals.$inferInsert)[] = [
     decidedAt: PAST,
     expiresAt: PAST, // истёк → предикат isApprovalActive вернёт false (D-033)
   },
+  // D-032 — одобренные library-заглушки (offer/ICP/claims/glossary). Источник чувствительных
+  // заявлений КП (REQ-LIB-004): «активный approval типа library» = заявление разрешено. Полный
+  // модуль Knowledge Library (CRUD/review-UI/suggestion-loop) — M5; здесь ТОЛЬКО seed-заглушки.
+  // id approval = id library-записи (см. library/library-stubs.ts). Бессрочные → активны.
+  ...LIBRARY_STUB_IDS.map((stubId) => ({
+    id: stubId,
+    entityType: "library_entry",
+    entityId: stubId,
+    fieldKey: "library" as const,
+    approvalType: "library" as const,
+    requestedByUserId: "user_content_owner",
+    assignedToUserId: "user_content_owner",
+    status: "approved" as const,
+    proposedValueSummary: LIBRARY_STUB_SUMMARY[stubId],
+    approvedValueSnapshot: JSON.stringify({ library_entry: stubId }),
+    decidedByUserId: "user_content_owner",
+    decidedAt: PAST,
+  })),
 ];
 
 // S1-TE-002 (AC3) — seeded training-контент входа из канона training/content.ts (один источник:

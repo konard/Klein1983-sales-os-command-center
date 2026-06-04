@@ -92,9 +92,9 @@
 - _Зависит:_ Sprint 0 `approval-service` (готов), Ф1 (follow-up как потребитель approval). _Gate:_ `QA-MGR-003`, `QA-PROP-008`, `QA-EXPORT-002` (истёкший/изменённый → blocked).
 
 ### Ф3: Готовность + сборка КП (gate → секции/источники → QA) — backlog 9
-- [ ] `S3-PROP-001` — Proposal Readiness Gate (детерминированный сервис): читает deal/discovery/chaos/loss/risk + approvals; возвращает blockers (критичные входы)/warnings/approval-needs; «активный approval» = approved И не истёк И не revoked (D-033). Жёсткий блок экспорта при отсутствии критичных входов.
-- [ ] `S3-PROP-002` — секции КП из ПОДТВЕРЖДЁННЫХ данных + одобренных снимков; раздельные метки source facts/assumptions/recommendations; обязательные секции пост-discovery шаблона (situation…price/timeline…next step) присутствуют или блокируют; **чувствительные заявления только из approved library заглушек (D-032)** — иначе `UNAPPROVED_LIBRARY_SOURCE`.
-- [ ] `S3-PROP-003` — Proposal QA: детерминированные gates + `detect_unsafe_promise`; unsafe ROI/autonomy/guaranteed → `blocked`/needs_review; redacted AIActionLog.
+- [x] `S3-PROP-001` — Proposal Readiness Gate (детерминированный сервис): читает deal/discovery/chaos/loss/risk + approvals; возвращает blockers (критичные входы)/warnings/approval-needs; «активный approval» = approved И не истёк И не revoked (D-033). Жёсткий блок экспорта при отсутствии критичных входов.
+- [x] `S3-PROP-002` — секции КП из ПОДТВЕРЖДЁННЫХ данных + одобренных снимков; раздельные метки source facts/assumptions/recommendations; обязательные секции пост-discovery шаблона (situation…price/timeline…next step) присутствуют или блокируют; **чувствительные заявления только из approved library заглушек (D-032)** — иначе `UNAPPROVED_LIBRARY_SOURCE`.
+- [x] `S3-PROP-003` — Proposal QA: детерминированные gates + `detect_unsafe_promise`; unsafe ROI/autonomy/guaranteed → `blocked`/needs_review; redacted AIActionLog.
 - _Зависит:_ Ф2 (approval-статус), Sprint 1 (deals/chaos/loss/risk + envelope), таблицы `proposal_drafts/sections` (готовы). _Gate:_ `QA-PROP-001/004/005/006`, `QA-RB-002/003/008`, `AIG-EVAL-005/006/007/008`, Golden 21.1/21.3, `QA-PROP-LIB-004`.
 
 ### Ф4: Выгрузка (Markdown/HTML + ExportLog) — backlog 9
@@ -228,3 +228,42 @@ _Заполняется при закрытии каждой фазы: self-audi
 - Проводка инвалидизации в Ф2 подключена к реальному потребителю, существующему сейчас (черновик письма); чувствительные поля КП будут подключены к тому же `invalidateApprovalsForField` в Ф3 (proposal-сборка).
 - Срок годности по умолчанию (14 дней) — `DEFAULT_APPROVAL_TTL_DAYS` в одном месте; проверка детерминированная (по времени запроса), без фоновых задач (D-033).
 - a11y/визуальный smoke экрана согласований — в Ф5 (AC15); сейчас экран функциональный (SSR + клиентские острова решений), «одна задача на экран», без hero/LMS.
+
+---
+
+### Ф3 — Готовность + сборка КП (gate → секции/источники → QA) · `S3-PROP-001/002/003` · ✅ ЗАКРЫТА (2026-06-04)
+
+**Тикеты:** `S3-PROP-001` (readiness-gate), `S3-PROP-002` (секции/источники + library-guard), `S3-PROP-003` (proposal QA). **Закрывает:** **AC8–AC12**. **Код (новое):** `deal-os/src/proposal/readiness-gate.ts` + `proposal-sections.ts` + `proposal-qa.ts`, `deal-os/src/library/library-stubs.ts`; seed — обогащён `deal_qualified_pilot` (полные критичные входы) + chaos/loss/risk строки + `proposal_price_pending` + секция `proposal_unsafe_autonomy` + 4 approved library-заглушки + реструктуризация price/timeline approvals + manifest (+7); фикс guardrail-скана `unsafe-promise-scan.ts` (кириллица в hard-block «гаранти»).
+
+**Verification (3 шага):**
+1. **Типы/сборка/линт:** `npm run typecheck` — чисто; `npm run lint` — чисто; `npm run build` — успешно (новых маршрутов нет — Ф3 чисто доменные сервисы; route/UI экспорта = Ф4/Ф5).
+2. **Тесты:** `npm run test:run` — **295/295 зелёные** (было 270; +25: `qa-prop-001` 7 [gate/blockers], `qa-prop-004-005` 5 [секции/метки], `qa-prop-lib-004` 4 [approved-source guard], `qa-prop-006` 5 [QA+detect+redacted log+no-overwrite], `aig-eval-005-008` 4 [release-gate evals]). Прежние 270 не затронуты.
+3. **Runtime-smoke (`db:reset`→`db:seed`):** `inserted=67`, `manifest_checked=42`, идемпотентно (второй прогон `skipped, inserted=0`).
+
+**Impact Analysis (4):**
+- **Что трогали:** новый слой `src/proposal/` (3 детерминированных сервиса, без модели) + `src/library/library-stubs.ts` (D-032 заглушки + предикат одобренности поверх `isApprovalActive`); seed/fixtures + manifest. Точечный фикс `unsafe-promise-scan.ts` (см. ниже).
+- **Совместимость Sprint 0–3:** gate/секции/QA — read-only поверх существующих читателей (`listChaosRows/listLossRows/latestRiskScore`, `loadVisibleDeal`, entity-guard) и единого предиката Ф2 (`activeApprovalTypes`); detect_unsafe_promise (S3-FU-002) переиспользован без изменений сигнатуры. Запись только через детектор (redacted AIActionLog) — подтверждённые поля не трогаются.
+- **Регрессии:** нет — 270 прежних зелёные. Реструктуризация approvals (price_pending → на `proposal_price_pending`; добавлены активные price/timeline для `proposal_export_ready`) не задела `qa-export-002`/`qa-mgr-003`/`qa-approval-queue` (они проверяют scope-expired/timeline/роли по-сущностно). **Guardrail-фикс:** `гаранти\w*` (ASCII-`\w`) не ловил кириллицу → небезопасный ROI деградировал до approvable; заменено на `\p{L}`+флаг `u` (GUARANTEED_ROI/OUTCOME) — теперь Golden 21.1 ROI = hard-block. Ф1-тесты unsafe-скана зелёные.
+- **Scope-контроль:** только gate/сборка/QA КП. НЕ затащены: route экспорта Markdown/HTML + ExportLog (Ф4), Proposal Studio UI + state-strip-сигнал + E2E (Ф5), полный модуль Knowledge Library (M5 — здесь ТОЛЬКО seeded approved-заглушки, без CRUD/review-UI). Внешних отправок нет.
+
+**Статус AC8 ✅** (readiness-gate возвращает blockers/warnings/approval-needs до create/export):
+- `readiness-gate.ts:114` (`evaluateReadiness` — чистая детерминированная оценка) + `readiness-gate.ts:166` (`checkProposalReadiness` — сбор из подтверждённых данных + активных approvals). `tests/qa-prop-001.test.ts`.
+
+**Статус AC9 ✅** (жёсткий блок экспорта без критичных входов: pain/owner/process/chaos/loss/scope/boundaries/risks/success/price-timeline-approval):
+- Список критичных входов — `readiness-gate.ts:99` (`CRITICAL_INPUTS`); статус `blocked` при любом отсутствующем не-approval входе. `tests/qa-prop-001.test.ts` (proposal_missing_inputs → blocked, все коды) + `tests/aig-eval-005-008.test.ts` (AIG-EVAL-006).
+
+**Статус AC10 ✅** (секции из подтверждённых данных + одобренных снимков; раздельные метки; обязательные секции присутствуют/блокируют):
+- `proposal-sections.ts:147` (`buildProposalSections`); обязательные секции — `proposal-sections.ts:34` (`REQUIRED_SECTION_KEYS`, 15 секций пост-discovery шаблона); метки source_fact/assumption/derived_recommendation (потеря с baseline → факт, гипотеза → assumption; QA-RB-008). `tests/qa-prop-004-005.test.ts`.
+
+**Статус AC11 ✅** (чувствительные заявления только из одобренного источника, D-032):
+- `library-stubs.ts:78` (`isLibraryEntryApproved` поверх `hasActiveApproval` типа library) + `proposal-sections.ts:94` (`checkLibrarySources`) → секция `blocked` с `UNAPPROVED_LIBRARY_SOURCE` при неодобренном/отозванном источнике. `tests/qa-prop-lib-004.test.ts`.
+
+**Статус AC12 ✅** (proposal QA: детерминированные gates + detect_unsafe_promise; unsafe ROI/autonomy → blocked/needs_review; redacted log):
+- `proposal-qa.ts:42` (`runProposalQa`) — складывает detect_unsafe_promise + readiness + полноту секций; unsafe hard-block (ROI/autonomy) → `blocked` (Golden 21.1); approval-pending → `needs_review`; redacted AIActionLog пишет детектор; QA не перезаписывает confirmed (read-only, QA-RB-005). `tests/qa-prop-006.test.ts` + `tests/aig-eval-005-008.test.ts` (AIG-EVAL-007/008).
+
+**Заметки/честные ограничения Ф3:**
+- Readiness-gate **только читает** (ничего не пишет в БД); реальный enforce экспорта (defense-in-depth, route сам прогоняет gate) — Ф4 (`S3-EXP-001`), как и зафиксировано в режиме исполнения.
+- Маппинг критичных входов на конкретные поля: scope = `proposed_first_step`, boundaries = `data_security_notes`, success criteria = `goal_summary`, risks = последний risk-снимок с `top_risk`. Детерминированно и задокументировано в шапке gate; отдельных полей КП под них пока нет (появятся при полной Студии КП).
+- Library = ТОЛЬКО seeded approved-заглушки (offer/ICP/claims/glossary) поверх approvals-таблицы (без отдельной таблицы — её заводит M5). Предикат одобренности переиспользует единый `isApprovalActive`.
+- Найден и исправлен латентный баг guardrail-скана (кириллица в `\w`): затрагивал hard-block ROI/outcome; фикс точечный (только семейство «гаранти»), прочие `\w`-паттроны скана не трогал (вне объёма; зелёные тесты не зависят от них).
+- a11y/визуальный smoke и сквозной E2E «от сделки до КП» — Ф5 (AC14–AC15).
