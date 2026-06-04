@@ -19,6 +19,11 @@ import { nextStepHealth } from "@/deals/next-step";
 import { DealDetailView } from "@/deals/deal-detail-view";
 import { DealStageForm } from "@/deals/deal-stage-form";
 import { DealNextStepForm } from "@/deals/deal-next-step-form";
+import { listDiscoveryNotes } from "@/discovery/discovery-service";
+import { loadLatestReview } from "@/ai/review-service";
+import { buildReviewView } from "@/ai/review-view-model";
+import { ReviewView } from "@/ai/review-view";
+import { ReviewExtractionActions, RunReviewButton } from "@/ai/review-actions";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -50,12 +55,61 @@ export default async function DealDetailPage({
   const ownerRow = db.select({ name: users.name }).from(users).where(eq(users.id, deal.ownerUserId)).all()[0];
   const health = nextStepHealth(deal, new Date());
 
+  // Ф4 — discovery (недоверенный вход) + последний детерминированный review_call.
+  const notes = listDiscoveryNotes(db, user, dealId);
+  const latestReview = loadLatestReview(db, dealId);
+  const reviewVm = latestReview ? buildReviewView(latestReview, notes) : null;
+  const canEdit = deal.ownerUserId === user.id || user.role === "head_of_sales" || user.role === "admin";
+
+  const discoverySlot = reviewVm ? (
+    <ReviewView
+      vm={reviewVm}
+      runReviewSlot={
+        <RunReviewButton dealId={deal.id} discoveryNoteIds={notes.map((n) => n.id)} />
+      }
+      actionSlots={
+        canEdit
+          ? Object.fromEntries(
+              reviewVm.extractions
+                .filter((e) => e.decision === "pending")
+                .map((e) => [
+                  e.fieldKey,
+                  <ReviewExtractionActions
+                    key={e.fieldKey}
+                    reviewId={reviewVm.reviewId}
+                    fieldKey={e.fieldKey}
+                    suggestedValue={e.value}
+                  />,
+                ]),
+            )
+          : undefined
+      }
+    />
+  ) : (
+    <section className="mt-6" aria-labelledby="discovery-empty">
+      <h2 id="discovery-empty" className="font-serif text-lg tracking-tight text-ink">
+        Discovery · AI-разбор звонка
+      </h2>
+      <p className="mt-2 text-[13px] text-ink-secondary">
+        {notes.length === 0
+          ? "Заметок пока нет. Добавьте discovery-заметку — она хранится как недоверенный вход."
+          : "Запустите детерминированный AI-разбор по заметкам — извлечения останутся suggested до вашего подтверждения."}
+      </p>
+      {notes.length > 0 && (
+        <div className="mt-3">
+          <RunReviewButton dealId={deal.id} discoveryNoteIds={notes.map((n) => n.id)} />
+        </div>
+      )}
+    </section>
+  );
+
   return (
     <DealDetailView
       deal={deal}
       ownerName={ownerRow?.name ?? deal.ownerUserId}
       contacts={contacts}
       health={health}
+      discoverySlot={discoverySlot}
       nextStepEditorSlot={
         <DealNextStepForm
           dealId={deal.id}

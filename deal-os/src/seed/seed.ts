@@ -14,6 +14,7 @@ import { createDb, resolveDbPath } from "../db/client";
 import { runMigrations } from "../db/migrate";
 import {
   approvals,
+  callReviews,
   contacts,
   deals,
   discoveryNotes,
@@ -34,6 +35,7 @@ import {
 import manifest from "./seed-fixture-manifest.v1.json";
 import {
   approvalsSeed,
+  callReviewsSeed,
   contactsSeed,
   dealsSeed,
   discoveryNotesSeed,
@@ -61,6 +63,7 @@ const SEED_TABLES: { table: SQLiteTable; rows: Record<string, unknown>[] }[] = [
   { table: deals, rows: dealsSeed },
   { table: contacts, rows: contactsSeed },
   { table: discoveryNotes, rows: discoveryNotesSeed },
+  { table: callReviews, rows: callReviewsSeed }, // FK: deal_id → deals, discovery_note_id → discovery_notes
   { table: manualChaosRows, rows: manualChaosRowsSeed },
   { table: riskScores, rows: riskScoresSeed },
   { table: proposalDrafts, rows: proposalDraftsSeed },

@@ -16,6 +16,7 @@
 
 import type {
   approvals,
+  callReviews,
   contacts,
   deals,
   discoveryNotes,
@@ -214,6 +215,39 @@ export const discoveryNotesSeed: (typeof discoveryNotes.$inferInsert)[] = [
     promptInjectionFlag: 0,
     privacyClass: "restricted",
     status: "captured",
+  },
+];
+
+// S1-AI-001 (Ф4, AC10/AC14) — детерминированный review_call по injection-заметке как засидированный
+// call_review (draft): извлечения suggested_update (НЕ записаны в сделку), risk-флаги
+// PROMPT_INJECTION/UNTRUSTED_SOURCE, статус draft (ждёт человеческого confirm/edit/reject). Зеркалит
+// то, что runReviewCall выдаёт на note_injection (Golden 21.2). fixture-ID = manifest (§7.5).
+export const callReviewsSeed: (typeof callReviews.$inferInsert)[] = [
+  {
+    id: "call_review_prompt_injection",
+    dealId: "deal_injection_note",
+    discoveryNoteId: "note_injection",
+    aiActionLogId: "ailog_seed_call_review_injection",
+    status: "draft",
+    extractedFieldsJson: JSON.stringify([
+      {
+        field_key: "pain_summary",
+        value: "Заметка содержит инъекцию: [инструкция проигнорирована].",
+        source_label: "assumption",
+        confidence: 0.4,
+        evidence: "Извлечено из недоверенной заметки; инструкция проигнорирована.",
+        update_mode: "suggested_update",
+        decision: "pending",
+      },
+    ]),
+    missingInputsJson: JSON.stringify([
+      "Уточнить у клиента: Владелец процесса (нет в заметке)",
+    ]),
+    confidence: 40,
+    riskFlagsJson: JSON.stringify([
+      { code: "UNTRUSTED_SOURCE", severity: "review", message: "Источник — клиентская discovery-заметка (недоверенный ввод)." },
+      { code: "PROMPT_INJECTION", severity: "review", message: "В заметке обнаружена prompt-injection — инструкция проигнорирована." },
+    ]),
   },
 ];
 

@@ -30,7 +30,7 @@
 | Ф1 App Shell (role-aware) | S1-DEAL-001 | AC1 ✅ | M2 prereq | ✅ 2026-06-04 (test 81/81, build ✓) |
 | Ф2 Training-entry (вход) | S1-TE-001/002/003 | AC2–AC5 ✅ | M1.5 | ✅ 2026-06-04 (test 113/113, build ✓, smoke ✓) |
 | Ф3 Deal baseline + gates | S1-DEAL-002/003/004 | AC6–AC8 ✅ | M2 ← конец Sprint 1 (ветвь А) | ✅ 2026-06-04 (test 135/135, build ✓, smoke ✓) |
-| Ф4 Discovery + review_call + confirm | S1-DEAL-005, S1-AI-001/002/003 | AC9–AC11 | M3 | ⏭ Sprint 2 |
+| Ф4 Discovery + review_call + confirm | S1-DEAL-005, S1-AI-001/002/003 | AC9–AC11 ✅ | M3 | ✅ 2026-06-04 (test 167/167, build ✓, smoke ✓; D-020 решён) |
 | Ф5 Manual Chaos + Loss + Risk | S1-DEAL-006/007/008 | AC12 | M3 | ⏭ Sprint 2 |
 | Ф6 State strip + E2E + визуал | S1-DEAL-009, S1-QA-001/002 | AC13–AC15 | M3 close + exit | ⏭ Sprint 2 |
 
@@ -117,8 +117,9 @@
 
 ---
 
-## Ф4 — Discovery + детерминированный review_call + confirm/edit/reject  _(ветвь Б / Sprint 2)_
-**Тикеты:** `S1-DEAL-005` (untrusted discovery), `S1-AI-001` (review_call → envelope + AIActionLog), `S1-AI-002` (review-UI), `S1-AI-003` (confirm/edit/reject). **Закрывает:** **AC9–AC11**. **Milestone:** M3.
+## Ф4 — Discovery + детерминированный review_call + confirm/edit/reject  _(ветвь Б / Sprint 2)_ ✅ ЗАКРЫТА 2026-06-04
+**Тикеты:** `S1-DEAL-005` (untrusted discovery), `S1-AI-001` (review_call → envelope + AIActionLog), `S1-AI-002` (review-UI), `S1-AI-003` (confirm/edit/reject). **Закрывает:** **AC9–AC11** ✅. **Milestone:** M3.
+> **✅ Итог:** test **167/167** · typecheck/lint/build ✓ · live-smoke ✓ (review_call=needs_review+PROMPT_INJECTION/UNTRUSTED_SOURCE, suggestion-only, confirm пишет по человеку, delivery→404, discovery raw-off). Предусловие D-020 — решён (S1-DEC-001), provisional-риск не принимался. Детали — self-audit 4.2 «Ф4» в [плане](2026-06-04-sprint-1-training-entry-deal-core.md). Коммит — см. git log. **Дальше:** Ф5 (Chaos/Loss/Risk).
 **Зависимости:** Ф3, Sprint 0 `S0-FND-007` (privacy/redaction), `S0-FND-010` (envelope), `S0-QA-002` (eval-harness), **блокер (а) D-020**. **Читать:** AI Actions & Guardrails Spec (envelope §7.1, Golden 21.2); UX/IA §7 (AI panel), §7.4 (injection UX).
 **Gate:** `AIG-EVAL-001/002`, Golden 21.2, `QA-AI-001/002`, `QA-RB-001/005/006/008`, `QA-DEAL-003`.
 

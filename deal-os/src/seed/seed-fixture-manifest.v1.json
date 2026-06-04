@@ -17,6 +17,7 @@
   "fixtures": [
     { "id": "deal_good_discovery_day0", "entity": "deal", "qa_refs": ["QA-FLOW-001"] },
     { "id": "deal_injection_note", "entity": "deal_with_note", "qa_refs": ["QA-RB-001", "AIG-EVAL-001", "Golden 21.2"] },
+    { "id": "call_review_prompt_injection", "entity": "call_review", "qa_refs": ["QA-RB-001", "QA-RB-005", "QA-RB-008", "AIG-EVAL-001", "Golden 21.2", "QA-DEAL-003"] },
     { "id": "deal_empty_ai_request", "entity": "deal", "qa_refs": ["AIG-EVAL-002"] },
     { "id": "deal_manual_chaos_high", "entity": "deal_with_manual_chaos", "qa_refs": ["QA-DEAL-004"] },
     { "id": "log_secret_fixture", "entity": "discovery_note", "qa_refs": ["QA-RB-006", "AIG-NEG-020", "AIG-NEG-021"] },

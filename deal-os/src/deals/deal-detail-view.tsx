@@ -12,10 +12,10 @@ import { nextStepAlertText, type NextStepHealth } from "./next-step";
 import type { ContactRow } from "./deal-access";
 import type { DealRow } from "./deal-model";
 
-// Табы Deal Workspace (§5.2). Overview активен в Ф3; остальные — Sprint-2 placeholder (не «зелёный» клик).
+// Табы Deal Workspace (§5.2). Overview + Discovery активны (Ф4); Chaos/Loss/Risk — Sprint-2 placeholder.
 const DEAL_TABS = [
   { key: "overview", label: "Обзор", active: true },
-  { key: "discovery", label: "Discovery", active: false },
+  { key: "discovery", label: "Discovery", active: true },
   { key: "manual-chaos", label: "Ручной хаос", active: false },
   { key: "loss-map", label: "Карта потерь", active: false },
   { key: "risk", label: "Риск", active: false },
@@ -46,6 +46,7 @@ export function DealDetailView({
   health,
   stageEditorSlot,
   nextStepEditorSlot,
+  discoverySlot,
 }: {
   deal: DealRow;
   ownerName: string;
@@ -53,6 +54,8 @@ export function DealDetailView({
   health: NextStepHealth;
   stageEditorSlot: React.ReactNode;
   nextStepEditorSlot: React.ReactNode;
+  /** Ф4 — Discovery / AI-review-секция (S1-AI-002). */
+  discoverySlot?: React.ReactNode;
 }) {
   const alert = nextStepAlertText(health);
   const badFit = deal.status === "bad_fit_review";
@@ -198,6 +201,9 @@ export function DealDetailView({
           </ul>
         )}
       </section>
+
+      {/* Discovery / AI-review (Ф4, S1-AI-002) — недоверенный вход → детерминированный разбор. */}
+      {discoverySlot}
     </div>
   );
 }
