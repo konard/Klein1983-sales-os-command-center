@@ -20,6 +20,8 @@ import { buildStateStrip } from "@/deals/state-strip-model";
 import { DealDetailView } from "@/deals/deal-detail-view";
 import { DealStageForm } from "@/deals/deal-stage-form";
 import { DealNextStepForm } from "@/deals/deal-next-step-form";
+import { DealTagsEditor } from "@/deals/deal-tags-editor";
+import { listDealTags } from "@/deals/deal-tags-service";
 import { listDiscoveryNotes } from "@/discovery/discovery-service";
 import { loadLatestReview } from "@/ai/review-service";
 import { buildReviewView } from "@/ai/review-view-model";
@@ -162,6 +164,17 @@ export default async function DealDetailPage({
   }
   const followUpSlot = <FollowUpView drafts={followUpViews} actionSlotById={followUpActions} />;
 
+  // Issue #3 — метки сделки (свободные ярлыки). Доступ к чтению уже проверен (loadVisibleDeal выше);
+  // добавление/снятие — только для тех, кто вправе редактировать (canEdit), сервер проверяет повторно.
+  const dealTagRows = listDealTags(db, user, dealId);
+  const tagsSlot = (
+    <DealTagsEditor
+      dealId={deal.id}
+      initialTags={dealTagRows.map((t) => ({ id: t.id, label: t.label }))}
+      canEdit={canEdit}
+    />
+  );
+
   return (
     <DealDetailView
       deal={deal}
@@ -172,6 +185,7 @@ export default async function DealDetailPage({
       discoverySlot={discoverySlot}
       assessmentSlot={assessmentSlot}
       followUpSlot={followUpSlot}
+      tagsSlot={tagsSlot}
       nextStepEditorSlot={
         <DealNextStepForm
           dealId={deal.id}

@@ -54,6 +54,7 @@ export function DealDetailView({
   discoverySlot,
   assessmentSlot,
   followUpSlot,
+  tagsSlot,
 }: {
   deal: DealRow;
   ownerName: string;
@@ -69,6 +70,8 @@ export function DealDetailView({
   assessmentSlot?: React.ReactNode;
   /** Sprint 3 / Ф1 — письма-напоминания (draft-only, S3-FU-001). */
   followUpSlot?: React.ReactNode;
+  /** Issue #3 — метки сделки (свободные ярлыки): чипы + добавить/снять. */
+  tagsSlot?: React.ReactNode;
 }) {
   const alert = nextStepAlertText(health);
   const badFit = deal.status === "bad_fit_review";
@@ -224,6 +227,16 @@ export function DealDetailView({
           </ul>
         )}
       </section>
+
+      {/* Метки (issue #3) — свободные ярлыки на сделке (сквозной срез): чипы + добавить/снять. */}
+      {tagsSlot && (
+        <section className="mt-8" aria-labelledby="tags">
+          <h2 id="tags" className="font-serif text-lg tracking-tight text-ink">
+            Метки
+          </h2>
+          <div className="mt-3">{tagsSlot}</div>
+        </section>
+      )}
 
       {/* Discovery / AI-review (Ф4, S1-AI-002) — недоверенный вход → детерминированный разбор. */}
       <div id="discovery">{discoverySlot}</div>
