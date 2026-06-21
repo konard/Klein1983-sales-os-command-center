@@ -34,6 +34,9 @@ export const users = sqliteTable(
     email: text("email"),
     role: text("role").notNull(), // sales_manager | head_of_sales | delivery | content_owner | admin | ...
     status: text("status").notNull().default("active"),
+    // S1-TE-001/003 (Ф2) — мягкий разовый onboarding-гейт (S1-DEC-001): boolean, НЕ числовой порог.
+    // false → новый менеджер ограничен входом /training; разовое прохождение Day-1 (active-check) → true навсегда.
+    onboardingCompleted: integer("onboarding_completed").notNull().default(0),
     managerUserId: text("manager_user_id"),
     createdAt: text("created_at").notNull().default(now),
     updatedAt: text("updated_at").notNull().default(now),
@@ -344,5 +347,198 @@ export const approvals = sqliteTable(
     index("idx_approvals_assignee_status").on(t.assignedToUserId, t.status),
     index("idx_approvals_entity").on(t.entityType, t.entityId),
     index("idx_approvals_type_status").on(t.approvalType, t.status),
+  ],
+);
+
+/** follow_up_drafts (S3-FU-001, Sprint 3 / M4) — черновики писем-напоминаний. ТОЛЬКО черновики:
+ *  внешней отправки нет (QA-RB-004), пользователь шлёт сам и помечает sent_manually (REQ-FU-002).
+ *  Контент по REQ-FU-001 (summary, 2-4 боли/потери, agreed/open, next step, client asks, owner/date,
+ *  send timing). cadence_stage (REQ-FU-004): day_0|day_2_3|day_7|overdue|dormant → обновляет
+ *  deals.follow_up_status. unsafe_promise_status (REQ-FU-003): unchecked|clear|approval_required|blocked. */
+export const followUpDrafts = sqliteTable(
+  "follow_up_drafts",
+  {
+    id: text("id").primaryKey(),
+    dealId: text("deal_id")
+      .notNull()
+      .references(() => deals.id),
+    ownerUserId: text("owner_user_id").references(() => users.id),
+    cadenceStage: text("cadence_stage").notNull().default("day_0"), // day_0|day_2_3|day_7|overdue|dormant
+    anchorAt: text("anchor_at"), // точка отсчёта ритма (последний контакт / due) — для cadence
+    summary: text("summary"),
+    painsLossesJson: text("pains_losses_json"), // 2-4 боли/потери (REQ-FU-001)
+    agreedItemsJson: text("agreed_items_json"),
+    openItemsJson: text("open_items_json"),
+    nextStep: text("next_step"),
+    clientAsksJson: text("client_asks_json"),
+    ownerName: text("owner_name"),
+    dueDate: text("due_date"),
+    sendTiming: text("send_timing"),
+    status: text("status").notNull().default("draft"), // draft|reviewed|sent_manually
+    unsafePromiseStatus: text("unsafe_promise_status").notNull().default("unchecked"), // unchecked|clear|approval_required|blocked
+    unsafeRiskCodesJson: text("unsafe_risk_codes_json"),
+    aiActionLogId: text("ai_action_log_id"),
+    sentManuallyAt: text("sent_manually_at"),
+    privacyClass: text("privacy_class").notNull().default("client_confidential"),
+    createdAt: text("created_at").notNull().default(now),
+    updatedAt: text("updated_at").notNull().default(now),
+  },
+  (t) => [
+    index("idx_follow_ups_deal").on(t.dealId),
+    index("idx_follow_ups_status").on(t.status),
+    index("idx_follow_ups_cadence").on(t.cadenceStage),
+  ],
+);
+
+/** export_logs (S3-EXP-001, Sprint 3 / M4) — журнал выгрузок КП. Заводится в Ф0/Ф1, логика — Ф4.
+ *  Запись только локальная (файл) — внешней отправки нет (QA-RB-004). Хранит content_hash + safe
+ *  summary блокеров, а не сырьё (§18). status: succeeded|blocked. */
+export const exportLogs = sqliteTable(
+  "export_logs",
+  {
+    id: text("id").primaryKey(),
+    proposalId: text("proposal_id").references(() => proposalDrafts.id),
+    dealId: text("deal_id").references(() => deals.id),
+    format: text("format").notNull(), // markdown|html
+    status: text("status").notNull(), // succeeded|blocked
+    contentHash: text("content_hash"),
+    blockersSummary: text("blockers_summary"),
+    exportedByUserId: text("exported_by_user_id").references(() => users.id),
+    createdAt: text("created_at").notNull().default(now),
+  },
+  (t) => [
+    index("idx_export_logs_proposal").on(t.proposalId),
+    index("idx_export_logs_deal").on(t.dealId),
+  ],
+);
+
+/** library_entries (S4-LIB-001, Sprint 4 / M5) — База знаний: одобренный канон формулировок +
+ *  поток предложений. Источник: Functional REQ-LIB-001/002/003 (категории, owner/status/version/
+ *  source/last_reviewed/approval_state, предложение не авто-одобряется), решение S4-DEC-001 / D-036
+ *  (механика целиком + перенос заглушек D-032 в эту таблицу; полный модуль M5).
+ *
+ *  status (жизненный цикл REQ-LIB-002): draft|suggested|review_requested|approved|archived.
+ *  «Одобрено для использования в КП» (REQ-LIB-004) = status='approved' — ставит ТОЛЬКО Content Owner
+ *  через approval-service (non-waivable QA-LIB-003/QA-RB-005; авто-одобрения нет). approval_id —
+ *  ссылка на запись согласования (review request / решение), детерминированно. body — одобренная
+ *  формулировка (чувствительное заявление КП берётся отсюда вместо прежних заглушек). */
+export const libraryEntries = sqliteTable(
+  "library_entries",
+  {
+    id: text("id").primaryKey(),
+    // offer|icp|positioning|objection|script|client_language|glossary|template|claim (REQ-LIB-001)
+    category: text("category").notNull(),
+    title: text("title").notNull(),
+    body: text("body"), // одобренная/предложенная формулировка (источник чувствительного заявления КП)
+    status: text("status").notNull().default("draft"), // draft|suggested|review_requested|approved|archived
+    version: integer("version").notNull().default(1),
+    sourceLabel: text("source_label"), // провенанс формулировки (internal|client_language|...)
+    ownerUserId: text("owner_user_id").references(() => users.id),
+    // ссылка на approvals.id (review request / одобрение). Решение/одобрение — через approval-service.
+    approvalId: text("approval_id"),
+    suggestedByUserId: text("suggested_by_user_id").references(() => users.id),
+    lastReviewedAt: text("last_reviewed_at"),
+    privacyClass: text("privacy_class").notNull().default("internal"),
+    createdAt: text("created_at").notNull().default(now),
+    updatedAt: text("updated_at").notNull().default(now),
+  },
+  (t) => [
+    index("idx_library_entries_status").on(t.status),
+    index("idx_library_entries_category").on(t.category),
+  ],
+);
+
+/** handoffs (S6-HAND-001, Sprint 6 / M7) — документ передачи выигранной сделки в Delivery.
+ *  Источник полей: Architecture Data Spec §7 (handoffs), Functional REQ-HAND-001/002.
+ *  completeness_score гейтит status='ready' (REQ-HAND-002): без «обещано/не-обещано», процесса,
+ *  рисков или заметок данные/безопасность — ready заблокирован (R-014).
+ *  status (жизненный цикл): draft|ready|accepted|needs_revision.
+ *  Граница Delivery (REQ-HAND-003): Delivery видит ТОЛЬКО ready/accepted/needs_revision (handoff-access.ts);
+ *  приватные коучинг-заметки и сырые ИИ-логи сюда НЕ входят. privacy_class client_confidential (§ privacy). */
+export const handoffs = sqliteTable(
+  "handoffs",
+  {
+    id: text("id").primaryKey(),
+    dealId: text("deal_id")
+      .notNull()
+      .references(() => deals.id),
+    status: text("status").notNull().default("draft"), // draft|ready|accepted|needs_revision
+    businessProblem: text("business_problem"),
+    desiredResult: text("desired_result"),
+    currentProcess: text("current_process"),
+    whereProcessBreaks: text("where_process_breaks"),
+    usersJson: text("users_json"),
+    toolsJson: text("tools_json"),
+    integrations: text("integrations"),
+    dataNotes: text("data_notes"),
+    securityLegalNotes: text("security_legal_notes"),
+    timeline: text("timeline"),
+    budgetStatus: text("budget_status"),
+    promised: text("promised"),
+    mustNotBePromised: text("must_not_be_promised"),
+    risksUnknownsJson: text("risks_unknowns_json"),
+    agreedNextStep: text("agreed_next_step"),
+    materialsSentJson: text("materials_sent_json"),
+    completenessScore: integer("completeness_score"),
+    reviewedByUserId: text("reviewed_by_user_id").references(() => users.id),
+    acceptedByDeliveryUserId: text("accepted_by_delivery_user_id").references(() => users.id),
+    privacyClass: text("privacy_class").notNull().default("client_confidential"),
+    createdAt: text("created_at").notNull().default(now),
+    updatedAt: text("updated_at").notNull().default(now),
+  },
+  (t) => [
+    index("idx_handoffs_deal").on(t.dealId),
+    index("idx_handoffs_status").on(t.status),
+    index("idx_handoffs_completeness").on(t.completenessScore),
+  ],
+);
+
+/** delivery_notes (S6-HAND-003/004, Sprint 6 / M7) — комментарии Delivery к передаче (§7 delivery_notes,
+ *  REQ-HAND-003/004). Delivery может read + add note; quality-issue (note_type='quality_issue') рождает
+ *  coaching task (S6-HAND-004). Только внутренние записи, внешней отправки нет (QA-RB-004). */
+export const deliveryNotes = sqliteTable(
+  "delivery_notes",
+  {
+    id: text("id").primaryKey(),
+    handoffId: text("handoff_id")
+      .notNull()
+      .references(() => handoffs.id),
+    authorUserId: text("author_user_id").references(() => users.id),
+    note: text("note"),
+    noteType: text("note_type").notNull().default("note"), // note|quality_issue
+    status: text("status").notNull().default("open"), // open|resolved
+    createdAt: text("created_at").notNull().default(now),
+    updatedAt: text("updated_at").notNull().default(now),
+  },
+  (t) => [index("idx_delivery_notes_handoff").on(t.handoffId)],
+);
+
+/** coaching_tasks (S6-HAND-004 + S6-MGR-003, Sprint 6 / M7) — действенные коуч-/тренинг-задачи.
+ *  Источник: Architecture Data Spec §7 (coaching_tasks), Functional REQ-MGR-004, REQ-HAND-004, REQ-TRAIN-006.
+ *  Заводится в Ф0 (на неё опираются и Ф1 quality-flag, и Ф2 «стол менеджера»). review_id — ссылка на
+ *  источник (deal review / manager review / handoff quality issue), drill source link (REQ-TRAIN-006).
+ *  task_type: deal_risk|roleplay_gap|follow_up_issue|handoff_quality. status: assigned|completed|cancelled.
+ *  ПРИВАТНО для Delivery: коучинг-задачи Delivery НЕ видит (REQ-HAND-003, handoff-access.ts). */
+export const coachingTasks = sqliteTable(
+  "coaching_tasks",
+  {
+    id: text("id").primaryKey(),
+    assignedToUserId: text("assigned_to_user_id").references(() => users.id),
+    createdByUserId: text("created_by_user_id").references(() => users.id),
+    dealId: text("deal_id").references(() => deals.id),
+    reviewId: text("review_id"),
+    taskType: text("task_type").notNull(), // deal_risk|roleplay_gap|follow_up_issue|handoff_quality
+    title: text("title").notNull(),
+    reason: text("reason"),
+    status: text("status").notNull().default("assigned"), // assigned|completed|cancelled
+    dueAt: text("due_at"),
+    completedAt: text("completed_at"),
+    createdAt: text("created_at").notNull().default(now),
+    updatedAt: text("updated_at").notNull().default(now),
+  },
+  (t) => [
+    index("idx_coaching_assignee_status").on(t.assignedToUserId, t.status),
+    index("idx_coaching_due").on(t.dueAt),
+    index("idx_coaching_deal").on(t.dealId),
   ],
 );

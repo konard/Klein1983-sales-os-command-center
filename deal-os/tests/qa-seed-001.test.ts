@@ -27,6 +27,7 @@ import {
   users,
 } from "../src/db/schema";
 import manifest from "../src/seed/seed-fixture-manifest.v1.json";
+import { dealsSeed } from "../src/seed/fixtures";
 import { runSeed, SEED_NAME, SEED_VERSION, type SeedResult } from "../src/seed/seed";
 
 const DB_PATH = join(tmpdir(), `dealos-qa-seed-${process.pid}.db`);
@@ -67,7 +68,7 @@ describe("QA-SEED-001 — idempotent seed + manifest parity + Today coverage", (
     expect(run2.inserted).toBe(0);
     // Фактические данные стабильны после двух прогонов.
     expect(countWhere(users)).toBe(manifest.users.length);
-    expect(countWhere(deals)).toBe(6);
+    expect(countWhere(deals)).toBe(dealsSeed.length); // деривируется из seed (устойчиво к добавлению сделок)
   });
 
   it("seed_runs пишет name/version/status", () => {

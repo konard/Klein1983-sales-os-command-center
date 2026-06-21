@@ -10,7 +10,13 @@ import { isRole, type Role } from "./roles";
 
 export const CURRENT_USER_HEADER = "x-deal-os-user-id";
 
-export type CurrentUser = { id: string; name: string; role: Role };
+export type CurrentUser = {
+  id: string;
+  name: string;
+  role: Role;
+  /** S1-TE-001/003 — мягкий onboarding-гейт (boolean, S1-DEC-001). false → вход ограничен /training. */
+  onboardingCompleted: boolean;
+};
 
 /** Минимальный интерфейс заголовков (Headers Web API или { get }). */
 type HeaderLike = { get(name: string): string | null };
@@ -27,11 +33,21 @@ export function resolveCurrentUserId(headers?: HeaderLike): string | null {
 export function loadCurrentUser(db: Db, userId: string | null): CurrentUser | null {
   if (!userId) return null;
   const row = db
-    .select({ id: users.id, name: users.name, role: users.role })
+    .select({
+      id: users.id,
+      name: users.name,
+      role: users.role,
+      onboardingCompleted: users.onboardingCompleted,
+    })
     .from(users)
     .where(eq(users.id, userId))
     .all()[0];
   if (!row) return null;
   if (!isRole(row.role)) return null;
-  return { id: row.id, name: row.name, role: row.role };
+  return {
+    id: row.id,
+    name: row.name,
+    role: row.role,
+    onboardingCompleted: row.onboardingCompleted === 1,
+  };
 }

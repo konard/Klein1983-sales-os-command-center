@@ -14,14 +14,22 @@ import { createDb, resolveDbPath } from "../db/client";
 import { runMigrations } from "../db/migrate";
 import {
   approvals,
+  callReviews,
+  coachingTasks,
   contacts,
   deals,
+  deliveryNotes,
   discoveryNotes,
+  followUpDrafts,
+  handoffs,
   learningModules,
   learningProgress,
+  libraryEntries,
+  lossRows,
   manualChaosRows,
   proposalDrafts,
   proposalSections,
+  quizItems,
   readinessSnapshots,
   riskScores,
   roleplayScenarios,
@@ -33,14 +41,22 @@ import {
 import manifest from "./seed-fixture-manifest.v1.json";
 import {
   approvalsSeed,
+  callReviewsSeed,
+  coachingTasksSeed,
   contactsSeed,
   dealsSeed,
+  deliveryNotesSeed,
   discoveryNotesSeed,
+  followUpDraftsSeed,
+  handoffsSeed,
   learningModulesSeed,
   learningProgressSeed,
+  libraryEntriesSeed,
+  lossRowsSeed,
   manualChaosRowsSeed,
   proposalDraftsSeed,
   proposalSectionsSeed,
+  quizItemsSeed,
   readinessSnapshotsSeed,
   riskScoresSeed,
   roleplayScenariosSeed,
@@ -59,16 +75,24 @@ const SEED_TABLES: { table: SQLiteTable; rows: Record<string, unknown>[] }[] = [
   { table: deals, rows: dealsSeed },
   { table: contacts, rows: contactsSeed },
   { table: discoveryNotes, rows: discoveryNotesSeed },
+  { table: callReviews, rows: callReviewsSeed }, // FK: deal_id → deals, discovery_note_id → discovery_notes
   { table: manualChaosRows, rows: manualChaosRowsSeed },
+  { table: lossRows, rows: lossRowsSeed }, // FK: deal_id → deals, manual_chaos_row_id → manual_chaos_rows
   { table: riskScores, rows: riskScoresSeed },
   { table: proposalDrafts, rows: proposalDraftsSeed },
   { table: proposalSections, rows: proposalSectionsSeed },
   { table: approvals, rows: approvalsSeed },
+  { table: libraryEntries, rows: libraryEntriesSeed }, // FK: owner/suggested_by → users (после users)
+  { table: followUpDrafts, rows: followUpDraftsSeed }, // FK: deal_id → deals, owner_user_id → users
   { table: learningModules, rows: learningModulesSeed },
+  { table: quizItems, rows: quizItemsSeed }, // FK: quiz_items.module_id → learning_modules
   { table: roleplayScenarios, rows: roleplayScenariosSeed },
   { table: learningProgress, rows: learningProgressSeed },
   { table: scheduledReviewItems, rows: scheduledReviewItemsSeed },
   { table: readinessSnapshots, rows: readinessSnapshotsSeed },
+  { table: handoffs, rows: handoffsSeed }, // FK: deal_id → deals (M7)
+  { table: deliveryNotes, rows: deliveryNotesSeed }, // FK: handoff_id → handoffs, author → users
+  { table: coachingTasks, rows: coachingTasksSeed }, // FK: assignee/creator → users, deal_id → deals
 ];
 
 /** Все id, которые реально создаёт seed (по всем таблицам). */

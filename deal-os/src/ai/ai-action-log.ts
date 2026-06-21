@@ -6,6 +6,7 @@
 // (Ф4). confidence 0..1 → int 0..100. Сырое значение/секреты в лог не попадают; вход хешируется.
 
 import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
 import { aiActionLogs } from "../db/schema";
 import { redact, safeHash } from "../privacy";
 import type { Db } from "../db/client";
@@ -15,6 +16,8 @@ export interface LogAIActionMeta {
   result: ValidateEnvelopeResult;
   /** Тип действия — нужен и для validation_failed (envelope недоступен). */
   actionType: string;
+  /** Заранее сгенерированный ID (чтобы envelope.ai_action_log_id совпадал со строкой лога). */
+  id?: string;
   userId?: string | null;
   dealId?: string | null;
   entityType?: string | null;
@@ -68,7 +71,7 @@ function redactMissingInputs(env: AIOutputEnvelope): string {
  * Принимает результат валидации: валидный envelope ИЛИ validation_failed — логируется и то, и то.
  */
 export function logAIAction(db: Db, meta: LogAIActionMeta): LogAIActionResult {
-  const id = randomUUID();
+  const id = meta.id ?? randomUUID();
   const inputHash = meta.inputRaw ? safeHash(meta.inputRaw) : null;
   const inputSummary = meta.inputRaw ? redact(meta.inputRaw).text : null;
 
@@ -138,4 +141,28 @@ export function logAIAction(db: Db, meta: LogAIActionMeta): LogAIActionResult {
     status: env.status,
     redactionApplied: src.redacted || risk.redacted || outR.redacted || blockedR.redacted,
   };
+}
+
+/** Финальный человеческий вердикт по AI-выводу (§16.1 / §17 human_decision_status). */
+export type HumanDecision = "human_confirmed" | "human_edited_confirmed" | "human_rejected";
+
+/**
+ * Финализировать строку AIActionLog человеческим решением (S1-AI-003, §16.1):
+ * status → confirmed/edited_confirmed/rejected, фиксируется решивший пользователь.
+ * confirm/edit → humanApproved=1; reject → humanApproved=0. Идемпотентно по id.
+ */
+export function finalizeAIAction(
+  db: Db,
+  logId: string,
+  decision: HumanDecision,
+  userId: string,
+): void {
+  db.update(aiActionLogs)
+    .set({
+      status: decision,
+      humanApproved: decision === "human_rejected" ? 0 : 1,
+      approvedByUserId: userId,
+    })
+    .where(eq(aiActionLogs.id, logId))
+    .run();
 }

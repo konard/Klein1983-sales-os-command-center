@@ -15,6 +15,34 @@
       "when": 1780513983129,
       "tag": "0001_domain_v0",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1780558443024,
+      "tag": "0002_chilly_gladiator",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1780575250383,
+      "tag": "0003_polite_lorna_dane",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1780584075626,
+      "tag": "0004_opposite_riptide",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1780599241286,
+      "tag": "0005_needy_kulan_gath",
+      "breakpoints": true
     }
   ]
 }
