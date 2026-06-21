@@ -43,6 +43,13 @@
       "when": 1780599241286,
       "tag": "0005_needy_kulan_gath",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1782071468687,
+      "tag": "0006_supreme_dakota_north",
+      "breakpoints": true
     }
   ]
 }

@@ -542,3 +542,24 @@ export const coachingTasks = sqliteTable(
     index("idx_coaching_deal").on(t.dealId),
   ],
 );
+
+/** deal_tags (issue #3) — свободные метки на сделке (сквозной срез). Простая пометка-ярлык:
+ *  label — короткий текст (валидируется Zod в сервисе: непустой, не длиннее лимита). created_by_user_id
+ *  фиксирует автора (как owner_user_id в follow_up_drafts — nullable, лог не должен падать при потере автора).
+ *  Мутации — только через central write helper (audit deal_tag.add/remove). Доступ — entity-guard сделки. */
+export const dealTags = sqliteTable(
+  "deal_tags",
+  {
+    id: text("id").primaryKey(),
+    dealId: text("deal_id")
+      .notNull()
+      .references(() => deals.id),
+    label: text("label").notNull(),
+    createdByUserId: text("created_by_user_id").references(() => users.id),
+    createdAt: text("created_at").notNull().default(now),
+  },
+  (t) => [
+    index("idx_deal_tags_deal").on(t.dealId),
+    index("idx_deal_tags_label").on(t.label),
+  ],
+);
